@@ -83,6 +83,7 @@ getIndicators <- function(depla_df, traj_df, pop_df, sf = NULL, partition = 'non
       }
       
       presence %>% left_join(pop_df, by = c('code'='code')) %>%
+	  # TODO: the total was already pre-calculated, it is the population variable on population.rds
         mutate(total = moving + not_mov) %>% # consider the moving people and the ones who reported staying at home the period of the survey
         mutate(value = total/sum(pop_df$pop)) %>%
         left_join(sf, by = c("code" = "code")) %>% # recover the shapefile and calculate the density over 24 hours for 97 sectors
@@ -101,6 +102,7 @@ getIndicators <- function(depla_df, traj_df, pop_df, sf = NULL, partition = 'non
       summarise(total = sum(times*coem), total_multi = sum(total_multi)) # sum up the number of people doing each activity
     
     keys <- unique(temp$status)
+    print(paste("keys = ", keys))
     activity <- temp %>%
       select(select_vars()) %>%
       spread(status, total) %>%
@@ -164,33 +166,45 @@ getIndicators <- function(depla_df, traj_df, pop_df, sf = NULL, partition = 'non
              space = 'individual')
 }
 
-generateIndicators <- function(){
+calculatePresenceIndicators <- function(deplaexp, trajexp){
+  # TODO: separate the calculation of presence per class and prepare the joined dataset in dataset_derivation.r
   #-----------------------------------------------------------
   # rename the spatial location and motivation variables
   # delete all locations outside the studied territory
   # prepare data for using activities
-  depla_df <- deplaexpanded_df %>% rename(code = D7, status = D5) %>%
-    filter(code %in% space_ref$DTIR) %>%
-    mutate(status = mapvalues(status, as.numeric(activity_ref$code), activity_ref$desc_en, warn_missing = FALSE)) 
+  # depla_df <- deplaexpanded_df %>% rename(code = D7, status = D5) %>%
+  #   filter(code %in% space_ref$DTIR) %>%
+  #   mutate(status = mapvalues(status, as.numeric(activity_ref$code), activity_ref$desc_en, warn_missing = FALSE)) 
   
-  if (args$class)
-    depla_df <- depla_df %>% left_join(class_ref, by = c('pcode'='pcode')) # to calculate the presence per activity and class (state distribution plot)
+  # if (args$class)
+  #   depla_df <- depla_df %>% left_join(class_ref, by = c('pcode'='pcode')) # to calculate the presence per activity and class (state distribution plot)
   
-  # prepare data for using modes of transport
-  traj_df <- deplatraj_df %>% rename(code = D7, status = T3) %>%
-    filter(code %in% space_ref$DTIR) %>%
-    mutate(status = mapvalues(status, as.numeric(mode_ref$code), mode_ref$desc_en, warn_missing = FALSE)) %>%
-    mutate(status = replace_na(status, 'walk')) 
+  # # prepare data for using modes of transport
+  # traj_df <- deplatraj_df %>% rename(code = D7, status = T3) %>%
+  #   filter(code %in% space_ref$DTIR) %>%
+  #   mutate(status = mapvalues(status, as.numeric(mode_ref$code), mode_ref$desc_en, warn_missing = FALSE)) %>%
+  #   mutate(status = replace_na(status, 'walk')) 
   
-  if (args$class)
-    traj_df <- traj_df %>% left_join(class_ref, by = c('pcode'='pcode')) # to calculate the presence per activity and class (state distribution plot)
+  # if (args$class)
+  #   traj_df <- traj_df %>% left_join(class_ref, by = c('pcode'='pcode')) # to calculate the presence per activity and class (state distribution plot)
   
-  print('Expanding deplacement table according to one-hour time intervals...')
-  deplaexp <- expandTime(depla_df) # deplacement table hourly expanded per spatial location
+  # print('Expanding deplacement table according to one-hour time intervals...')
+  # deplaexp <- expandTime(depla_df) # deplacement table hourly expanded per spatial location
   
-  print('Expanding trips table according to one-hour time intervals...')
-  trajexp <- expandTrajet(traj_df) # trajet table expanded per hour and per spatial location
+  # print('Expanding trips table according to one-hour time intervals...')
+  # trajexp <- expandTrajet(traj_df) # trajet table expanded per hour and per spatial location
+
+  # TODO: Temporary renaming to avoid everything breaking
+  deplaexp <- deplaexp %>% rename(
+    code = destination_sector, 
+    status = activity_code
+  )
   
+  trajexp <- trajexp %>% rename(
+    code = destination_sector, 
+    status = transport_mode_code
+  )
+
   # presence over the whole studied territory (used for the details on the state distribution plot)
   aggreg <- getIndicators(depla_df = deplaexp, traj_df = trajexp, pop_df = population_df, aggregate_space = TRUE, aggregate_time = TRUE) # indicators of presence general and per activity over 24 hours
   disaggreg <- getIndicators(depla_df = deplaexp, traj_df = trajexp, pop_df = population_df, aggregate_space = TRUE) # indicators of presence general and per activity per time interval
@@ -212,12 +226,13 @@ generateIndicators <- function(){
     pop_bis <- population_df %>% ungroup() %>%
       mutate(TIRA = mapvalues(TIRA, from = space_ref$DTIR, to = space_ref[[p]], warn_missing = FALSE)) %>%
       group_by(TIRA) %>% summarise(mov = sum(mov), not_mov = sum(not_mov), pop = mov + not_mov) %>%
-      rename(code = TIRA)
+      rename(code = TIRA) # this is how the function knows which sectors to use (the new df will receive D10_sector, D30_sector, and DTIR_sector)
 
     deplaexp_bis <- deplaexp %>% mutate(code = mapvalues(code, from = space_ref$DTIR, to = space_ref[[p]], warn_missing = FALSE))
     trajexp_bis <- trajexp %>% mutate(code = mapvalues(code, from = space_ref$DTIR, to = space_ref[[p]], warn_missing = FALSE))
     
-    sf <- readRDS(getFilePath(args$rds, paste0(p, '_surface.rds')))
+	# Loaded on indicators.r (should get as parameter)
+    # sf <- readRDS(getFilePath(args$rds, paste0(p, '_surface.rds')))
 
     aggreg <- getIndicators(depla_df = deplaexp_bis, traj_df = trajexp_bis, pop_df = pop_bis, sf = sf, partition = p, aggregate_time = TRUE)
     disaggreg <- getIndicators(depla_df = deplaexp_bis, traj_df = trajexp_bis, pop_df = pop_bis, sf = sf, partition = p)
@@ -250,6 +265,6 @@ generateIndicators <- function(){
   print(paste('Saved as', file_name))
 }
 
-print(paste('Generating presence indicators for', args$area, 'area'))
-generateIndicators()
+
+
 

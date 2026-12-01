@@ -1,6 +1,7 @@
 #!/usr/bin/env Rscript
 
 source('utils.r')
+source("config.r")
 
 parser <- setParser('Script to Calculate Mobility indicators')
 
@@ -8,39 +9,70 @@ parser$add_argument('-indicator', type = 'character', nargs = '*', default = 'pr
 parser$add_argument('-partitions', type = "character", nargs = '*', default = c('DTIR', 'D30', 'D10'), help='available territory partitions')
 parser$add_argument('-class', action='store_true', help = 'whether to calculate the indicators per class or not')
 
-args <- parser$parse_args()
-
-# temporary
-args$area = 'lyon'
-args$indicator = 'flows'
-
 loadPackages(c('plyr', 'tidyverse', 'flows', 'jsonlite'))
 
-loadFile <- function(file_path){
-  print(paste('Loading data from', file_path))
-  readRDS(file_path)
+# Modules of indicators calculations
+source("presence_refactored.r")
+
+# TODO: revise this, these files should be created inside derivation.R
+# if (args$class){
+#   class_ref <- loadFile(getFilePath(args$rds, 'act_class_ref.rds'))
+#   pop_class <- loadFile(getFilePath(args$rds, 'pop_class.rds'))
+# }
+
+readIntermediateFiles <- function(config, partition) {
+    list(
+		sectors_surface_df = getIntermediateFile(config, paste0(partition, "_sectors_surface.rds")),
+        population_df = getIntermediateFile(config, paste0(partition, "_population.rds")),
+        
+		# trips_df = getIntermediateFile(config, "trips_cleaned.rds"),
+        # trips_with_home_activity_df = getIntermediateFile(config, "trips_with_home_activity.rds"),
+        # trips_with_legs_df = getIntermediateFile(config, "trips_with_legs.rds"),
+
+        hourly_activity_df = getIntermediateFile(config, paste0(partition, "_hourly_activity_intervals.rds")),
+        hourly_flows_df = getIntermediateFile(config, paste0(partition, "_hourly_od_flows.rds")),
+        hourly_trips_df = getIntermediateFile(config, paste0(partition, "_hourly_trip_intervals.rds"))
+    )
 }
 
-getPullingZone <- function(x) (as.numeric(substr(x, 1, 3)))
+readReferenceFiles <- function(config) {
+    list(
+        space = loadReferenceFile(config, "space") %>%
+            mutate_all(as.numeric),
 
-population_df <- loadFile(getFilePath(args$rds, 'population.rds')) 
-depla_df <- loadFile(getFilePath(args$rds, 'deplacement.rds')) %>%
-  mutate(D3 = getPullingZone(D3), D7 = getPullingZone(D7))
-deplaexpanded_df <- loadFile(getFilePath(args$rds, 'deplaexpanded.rds')) %>%
-  mutate(D7 = getPullingZone(D7))
-deplatraj_df <- loadFile(getFilePath(args$rds, 'deplatraj.rds')) %>%
-  mutate(D3 = getPullingZone(D3), D7 = getPullingZone(D7))
+        activities = loadReferenceFile(config, "activities") %>%
+            mutate(code = as.numeric(code)),
 
-space_ref <- loadFile(getFilePath(args$rds, 'space_ref.rds')) %>%
-  mutate_all(function(x) (as.numeric(x)))
-activity_ref <- loadFile(getFilePath(args$rds, 'activity_ref.rds')) %>%
-  mutate(code = as.numeric(code))
-mode_ref <- loadFile(getFilePath(args$rds, 'modes_ref.rds')) %>%
-  mutate(code = as.numeric(code))
-
-if (args$class){
-  class_ref <- loadFile(getFilePath(args$rds, 'act_class_ref.rds'))
-  pop_class <- loadFile(getFilePath(args$rds, 'pop_class.rds'))
+        transport_modes = loadReferenceFile(config, "modes") %>%
+            mutate(code = as.numeric(code))
+    )
 }
 
-source(paste0(args$indicator, '.r'))
+run_indicators <- function(area, config_path) {
+  	config <- setConfig(config_path) # Load and validate config
+	
+	for (partition in config$spatial_partitions) {
+		intermediate_data <- readIntermediateFiles(config, partition)
+		# reference_data <- readReferenceFiles(config, partition)
+
+		print(paste('Generating presence indicators for', area, 'area'))
+		calculatePresenceIndicators(
+			intermediate_data$sectors_surface_df,
+			intermediate_data$population_df,
+			intermediate_data$hourly_activity_df,
+			intermediate_data$hourly_trips_df
+		)
+	}
+	
+}
+
+# Main execution
+main <- function() {
+  args <- parser$parse_args()
+  run_processing(args$area, args$config)
+}
+
+# Run only when explicitly executed as a script
+if (sys.nframe() == 0) {
+  main()
+}
