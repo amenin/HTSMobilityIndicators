@@ -1,269 +1,583 @@
-#!/usr/bin/env Rscript
+source("indicator_calculator_helpers.r")
 
-#--------------------------------------------------------------------------------
-# aggregate presence per activity and mode, presence density, fluctuation, and attractiveness
-#--------------------------------------------------------------------------------
+calculatePresenceIndicators <- function(
+    sectors_surface_df,
+    population_df,
+    hourly_activities_df,
+    hourly_trips_df
+) {
+    results <- list(
+        calculateAttractiveness(population_df, hourly_trips_df) %>%
+            addIndicatorMetadata(TRUE, FALSE),
 
-#----------------------------------------------------------
-# generate indicators of presence (in general and per activity), fluctuation and attractiveness
-# aggregate_time indicates the time aggregation, TRUE for a unique time interval of 24 hours and FALSE for 24 one-hour periods
-# partition : the territorial partition over with calculate the indicators (none indicates the whole studied territory)
-# sf : the shape file for the corresponding partition, from which we recover the surface for computing presence density
-# pop_df : a table indicating the population of each spatial location of the given territorial partition
-# depla_df : the deplacement table expanded per hour (generate by expandTime())
-# traj_df : the trajet table expanded per hour (generate by expantTrajet()), to compute the indicators of presence per mode of transport
+        calculateFluctuation(population_df, hourly_activities_df) %>%
+            addIndicatorMetadata(FALSE, FALSE),
 
-getIndicators <- function(depla_df, traj_df, pop_df, sf = NULL, partition = 'none', aggregate_time = FALSE, aggregate_space = FALSE, per_class = FALSE){
+        calculateFluctuation(population_df, hourly_activities_df, aggregate_time = TRUE) %>%
+            addIndicatorMetadata(TRUE, FALSE),
 
-  temporal <- c('start', 'end')
-  by_temporal <- c('start'='start', 'end'='end')
-  
-  # return the variables used for detecting distinct rows
-  distinct_vars <- function(status = FALSE){
-    vars <- if (status)
-        if (per_class) c('pcode', 'status', 'class') else c('pcode', 'status')
-      else
-        if (per_class) c('pcode', 'class') else c('pcode')
-    
-    vars <- if (aggregate_time) vars else c(vars, 'start', 'end')
-    return(vars)
-  }
-  
-  # return the variables to group
-  group_vars <- function(status = FALSE, pcode = FALSE){
-    vars <- if (per_class) 
-      if (status) c('status', 'class') else if (pcode) c('pcode', 'class') else c('class')
-    else 
-      if (status) c('status') else if (pcode) c('pcode') else c()
+        calculateDensity(sectors_surface_df, hourly_activities_df) %>%
+            addIndicatorMetadata(FALSE, FALSE),
 
+        calculateGeneralPresence(hourly_activities_df) %>%
+            addIndicatorMetadata(FALSE, FALSE),
 
-    vars <- if (aggregate_space) vars else c(vars, 'code')
-    vars <- if (aggregate_time) vars else c(vars, 'start', 'end')
+        calculateGeneralPresence(hourly_activities_df, aggregate_time = TRUE) %>%
+            addIndicatorMetadata(TRUE, FALSE),
 
-    return(vars)
-  }
-  
-  # return the variables to select on the modes and activity indicators
-  select_vars <- function(){
-    vars <- c('status', 'total')
-    vars <- if(aggregate_space) vars else c('code', vars)
-    vars <- if(aggregate_time) vars else c(vars, 'start', 'end')
-    if (per_class) c(vars, 'class') else vars
-  }
-  
-  # return the variables to compare inside a left_join
-  compare_vars <- function(status = TRUE){
-    vars <- if (aggregate_space) c() else c('code')
-    vars <- if (aggregate_time) vars else c(vars, 'start', 'end')
-    vars <- if (per_class) c(vars, 'class') else vars
-    if (status) c(vars, 'status') else vars
-  }
-  
-  getPresence <- function(df){
-    presence <- df %>% distinct_at(distinct_vars(), .keep_all = TRUE) %>%
-      group_by_at(group_vars()) %>%
-      summarise(moving = sum(coem)) %>%
-      mutate(indicator = 'presence')
-    
-    if (aggregate_space) 
-      presence %>%
-        rename(total = moving) %>%
-        mutate(value = total/sum(pop_df$pop))
-    else{
-      if (!aggregate_time){
-        start <- 4:28
-        temp <- tibble(code = unique(presence$code))
-        temp <- expand(temp, nesting(code), start)
-        
-        presence <- temp %>%
-          left_join(presence, by = c('code'='code', 'start'='start')) %>%
-          mutate(end = start + 1) %>%
-          replace(is.na(.), 0) %>%
-          distinct(code, start, end, .keep_all = TRUE)
-      }
-      
-      presence %>% left_join(pop_df, by = c('code'='code')) %>%
-	  # TODO: the total was already pre-calculated, it is the population variable on population.rds
-        mutate(total = moving + not_mov) %>% # consider the moving people and the ones who reported staying at home the period of the survey
-        mutate(value = total/sum(pop_df$pop)) %>%
-        left_join(sf, by = c("code" = "code")) %>% # recover the shapefile and calculate the density over 24 hours for 97 sectors
-        mutate(density = total/sqkm) %>%
-        select(-pop, -mov, -not_mov)
-    }
-  }
-  
-  getPresencePerStatus <- function(df){
-    temp <- df %>%
-      distinct_at(distinct_vars(status = TRUE), .keep_all = TRUE) %>%
-      group_by_at(group_vars(pcode = TRUE)) %>%
-      mutate(times = 1/n()) %>%
-      mutate(total_multi = ifelse(times < 1, times*coem, 0)) %>%
-      group_by_at(group_vars(status = TRUE)) %>%
-      summarise(total = sum(times*coem), total_multi = sum(total_multi)) # sum up the number of people doing each activity
-    
-    keys <- unique(temp$status)
-    print(paste("keys = ", keys))
-    activity <- temp %>%
-      select(select_vars()) %>%
-      spread(status, total) %>%
-      gather(status, total, keys) %>%
-      left_join(temp %>% select(-total), by = compare_vars())
-    
-    if (aggregate_time & aggregate_space & !per_class)
-      activity %>% mutate(value = total/presence$total[1]) %>% select(status, total, value)
-    else 
-      activity %>% left_join(presence %>% select(-status, -value, -indicator) %>% rename(pres = total), by = compare_vars(status = FALSE)) %>%
-        mutate(value = total/pres, value_multi = total_multi/total)
-  }
-  
-  presence <- getPresence(df = traj_df) %>% mutate(status = 'modes')
-  print(paste('Computing indicator of presence PER MODE OF TRANSPORT Space:', ifelse(aggregate_space, 'aggregate.', 'disaggregate.'), 'Time:', ifelse(aggregate_time, 'aggregate.', 'disaggregate.'), ifelse(per_class, 'Per Class.', '')))
-  modes <- getPresencePerStatus(df = traj_df) %>% mutate(indicator = 'modes') %>% arrange(match(status, c("car", "walk", "pts", 'bike', 'other')))
-  bind_df <- bind_rows(presence, modes)
-  
-  presence = getPresence(df = depla_df) %>% mutate(status = 'activity')
-  print(paste('Computing indicator of presence PER ACTIVITY. Space:', ifelse(aggregate_space, 'aggregate.', 'disaggregate.'), 'Time:', ifelse(aggregate_time, 'aggregate.', 'disaggregate.'), ifelse(per_class, 'Per Class.', '')))
-  activity <- getPresencePerStatus(df = depla_df) %>% mutate(indicator = 'activity')
-  bind_df <- bind_rows(bind_df, presence, activity)
-  
-  fluctuation <- tibble()
-  attractivity <- tibble()
-  
-  if (!per_class & !aggregate_space){
-    print(paste('Computing FLUCTUATION indicator. Space: disaggregate. Time:', ifelse(aggregate_time, 'aggregate.', 'disaggregate.')))
-    
-    fluctuation <- presence %>% 
-      mutate(pres = total) %>%
-      left_join(pop_df, by = c("code"="code")) %>%
-      mutate(total = pres - pop) %>%
-      mutate(value = total / pop) %>% # fluctuation of population (the proportion between the number of people present on the location and its population)
-      select(if(aggregate_time) c('code', 'total', 'value') else c('code', 'total', 'value', temporal)) %>%
-      mutate(indicator = 'fluctuation')
-    
-    if (aggregate_time){
-      print('Computing ATTRACTIVENESS indicator. Space: disaggregate. Time: aggregate.')
-      total_res <- sum(pop_df$pop) # the territory's population
-      total_mov <- sum(presence$moving) # the number of people in activity within the territory (do not take in account people who stays at home the whole time)
-      attractivity <- presence %>%
-        left_join(pop_df, by = c('code'='code')) %>%
-        group_by(code) %>%
-        summarise(value = (moving/pop)*(total_res/total_mov)) %>%
-        select(code, value) %>%
-        mutate(indicator = 'attractiveness') 
-    }
-  }
-  
-  print('Binding indicators into a unique table...')
-  
-  if (aggregate_space) 
-    bind_df %>%
-      mutate(partition = 'none', space = 'aggregate', time = ifelse(aggregate_time, 'aggregate', 'individual'))
-  else
-    bind_rows(bind_df %>% select(-moving), fluctuation, attractivity) %>%
-      mutate(name = mapvalues(code, from = sf$code, to = sf$name, warn_missing = FALSE),
-             partition = partition, 
-             time = ifelse(aggregate_time, 'aggregate', 'individual'),
-             space = 'individual')
+        calculateGeneralPresence(hourly_activities_df, aggregate_space = TRUE) %>%
+            addIndicatorMetadata(FALSE, TRUE),
+
+        calculateGeneralPresence(hourly_activities_df, aggregate_time = TRUE, aggregate_space = TRUE) %>%
+            addIndicatorMetadata(TRUE, TRUE),
+
+        calculatePresenceByCategory(hourly_activities_df, "activity") %>%
+            addIndicatorMetadata(FALSE, FALSE),
+
+        calculatePresenceByCategory(hourly_activities_df, "activity", aggregate_time = TRUE) %>%
+            addIndicatorMetadata(TRUE, FALSE),
+
+        calculatePresenceByCategory(hourly_activities_df, "activity", aggregate_space = TRUE) %>%
+            addIndicatorMetadata(FALSE, TRUE),
+
+        calculatePresenceByCategory(hourly_activities_df, "activity", aggregate_time = TRUE, aggregate_space = TRUE) %>%
+            addIndicatorMetadata(TRUE, TRUE),
+
+        calculatePresenceByCategory(hourly_trips_df, "transport_mode") %>%
+            addIndicatorMetadata(FALSE, FALSE),
+
+        calculatePresenceByCategory(hourly_trips_df, "transport_mode", aggregate_time = TRUE) %>%
+            addIndicatorMetadata(TRUE, FALSE),
+
+        calculatePresenceByCategory(hourly_trips_df, "transport_mode", aggregate_space = TRUE) %>%
+            addIndicatorMetadata(FALSE, TRUE),
+
+        calculatePresenceByCategory(hourly_trips_df, "transport_mode", aggregate_time = TRUE, aggregate_space = TRUE) %>%
+            addIndicatorMetadata(TRUE, TRUE)
+    )
+
+    merged_df <- dplyr::bind_rows(results)
+
+    merged_df %>%
+        pivot_longer(
+            cols = c(attractiveness, fluctuation, density, presence),
+            names_to = "indicator_type",
+            values_to = "value",
+            values_drop_na = TRUE
+        ) %>%
+        mutate(category = coalesce(activity, transport_mode)) %>%
+        select(-activity, -transport_mode)
+
 }
 
-calculatePresenceIndicators <- function(deplaexp, trajexp){
-  # TODO: separate the calculation of presence per class and prepare the joined dataset in dataset_derivation.r
-  #-----------------------------------------------------------
-  # rename the spatial location and motivation variables
-  # delete all locations outside the studied territory
-  # prepare data for using activities
-  # depla_df <- deplaexpanded_df %>% rename(code = D7, status = D5) %>%
-  #   filter(code %in% space_ref$DTIR) %>%
-  #   mutate(status = mapvalues(status, as.numeric(activity_ref$code), activity_ref$desc_en, warn_missing = FALSE)) 
-  
-  # if (args$class)
-  #   depla_df <- depla_df %>% left_join(class_ref, by = c('pcode'='pcode')) # to calculate the presence per activity and class (state distribution plot)
-  
-  # # prepare data for using modes of transport
-  # traj_df <- deplatraj_df %>% rename(code = D7, status = T3) %>%
-  #   filter(code %in% space_ref$DTIR) %>%
-  #   mutate(status = mapvalues(status, as.numeric(mode_ref$code), mode_ref$desc_en, warn_missing = FALSE)) %>%
-  #   mutate(status = replace_na(status, 'walk')) 
-  
-  # if (args$class)
-  #   traj_df <- traj_df %>% left_join(class_ref, by = c('pcode'='pcode')) # to calculate the presence per activity and class (state distribution plot)
-  
-  # print('Expanding deplacement table according to one-hour time intervals...')
-  # deplaexp <- expandTime(depla_df) # deplacement table hourly expanded per spatial location
-  
-  # print('Expanding trips table according to one-hour time intervals...')
-  # trajexp <- expandTrajet(traj_df) # trajet table expanded per hour and per spatial location
+#' Calculate the attractiveness indicator
+#'
+#' Measures the relative attractiveness of each spatial sector based on the
+#' number of movers visiting it over the survey day, compared with its resident
+#' population and the corresponding ratio for the whole territory.
+#'
+#' The indicator is calculated as:
+#'
+#' \deqn{A_s = \frac{V_s}{P_s} \times \frac{P_{total}}{V_{total}}}
+#'
+#' where:
+#' \itemize{
+#'   \item `V_s` is the weighted number of distinct movers visiting sector `s`.
+#'   \item `P_s` is the estimated resident population of sector `s`.
+#'   \item `P_total` is the estimated population of the whole territory.
+#'   \item `V_total` is the weighted number of distinct movers visiting the
+#'         territory, each counted only once.
+#' }
+#'
+#' A value greater than 1 indicates that the sector attracts a relatively
+#' larger number of visitors than its resident population would suggest.
+#' A value below 1 indicates the opposite.
+#'
+#' Only movers are considered. People who stayed at home throughout the survey
+#' day are therefore excluded from the visitor counts.
+#'
+#' @param population_df Data frame containing the estimated population of each
+#'   spatial sector. Must include `sector` and `population` columns.
+#' @param hourly_trips_df Data frame containing hourly trip records for movers.
+#'   Must include `pcode`, `coem`, `destination_sector`, `start` and `end`.
+#'
+#' @return A data frame containing the spatial sector identifier
+#'   (`destination_sector`) and its attractiveness value.
+#'
+#' @seealso [countVisitorsBySector()]
+calculateAttractiveness <- function(
+    population_df,
+    hourly_trips_df
+) {
+    message('Computing ATTRACTIVENESS indicator. Space: disaggregate. Time: aggregate.')
+    
+    total_res <- sum(population_df$population) # the territory's population
 
-  # TODO: Temporary renaming to avoid everything breaking
-  deplaexp <- deplaexp %>% rename(
-    code = destination_sector, 
-    status = activity_code
-  )
-  
-  trajexp <- trajexp %>% rename(
-    code = destination_sector, 
-    status = transport_mode_code
-  )
+    visitors_df <- getMobilityCounts(
+        hourly_trips_df,
+        counting_unit = "movers",
+        group_vars = "destination_sector"
+    )
 
-  # presence over the whole studied territory (used for the details on the state distribution plot)
-  aggreg <- getIndicators(depla_df = deplaexp, traj_df = trajexp, pop_df = population_df, aggregate_space = TRUE, aggregate_time = TRUE) # indicators of presence general and per activity over 24 hours
-  disaggreg <- getIndicators(depla_df = deplaexp, traj_df = trajexp, pop_df = population_df, aggregate_space = TRUE) # indicators of presence general and per activity per time interval
-  
-  # bind all tables into a big one
-  presence_df <- bind_rows(aggreg, disaggreg)
-  
-  if (args$class){
-    aggreg_class <- getIndicators(depla_df = deplaexp, traj_df = trajexp, pop_df = population_df, aggregate_space = TRUE, aggregate_time = TRUE, per_class = TRUE)
-    disaggreg_class <- getIndicators(depla_df = deplaexp, traj_df = trajexp, pop_df = population_df, aggregate_space = TRUE, per_class = TRUE)
-    
-    presence_df <- bind_rows(presence_df, aggreg_class, disaggreg_class)
-  }
+    # Count each mover only once across the whole region
+    total_visitors <- getMobilityCounts(
+        hourly_trips_df,
+        counting_unit = "movers",
+        group_vars = character()
+    ) %>%
+        pull(count)
 
-  # indicators per territorial partition. space : disaggregate.
-  for (p in args$partitions){
-    print(paste('Computing indicators for territorial partition', p, '...'))
+    visitors_df %>%
+        left_join(population_df, by = c('destination_sector'='sector')) %>%
+        mutate(
+            attractiveness = (count / population) *
+                (total_res / total_visitors)
+        ) %>%
+        select(destination_sector, attractiveness)
 
-    pop_bis <- population_df %>% ungroup() %>%
-      mutate(TIRA = mapvalues(TIRA, from = space_ref$DTIR, to = space_ref[[p]], warn_missing = FALSE)) %>%
-      group_by(TIRA) %>% summarise(mov = sum(mov), not_mov = sum(not_mov), pop = mov + not_mov) %>%
-      rename(code = TIRA) # this is how the function knows which sectors to use (the new df will receive D10_sector, D30_sector, and DTIR_sector)
-
-    deplaexp_bis <- deplaexp %>% mutate(code = mapvalues(code, from = space_ref$DTIR, to = space_ref[[p]], warn_missing = FALSE))
-    trajexp_bis <- trajexp %>% mutate(code = mapvalues(code, from = space_ref$DTIR, to = space_ref[[p]], warn_missing = FALSE))
-    
-	# Loaded on indicators.r (should get as parameter)
-    # sf <- readRDS(getFilePath(args$rds, paste0(p, '_surface.rds')))
-
-    aggreg <- getIndicators(depla_df = deplaexp_bis, traj_df = trajexp_bis, pop_df = pop_bis, sf = sf, partition = p, aggregate_time = TRUE)
-    disaggreg <- getIndicators(depla_df = deplaexp_bis, traj_df = trajexp_bis, pop_df = pop_bis, sf = sf, partition = p)
-    
-    presence_df <- bind_rows(presence_df, aggreg, disaggreg)
-    
-    if (args$class){
-      aggreg_class <- getIndicators(depla_df = deplaexp_bis, traj_df = trajexp_bis, pop_df = pop_bis, sf = sf, partition = p, aggregate_time = TRUE, per_class = TRUE)
-      disaggreg_class <- getIndicators(depla_df = deplaexp_bis, traj_df = trajexp_bis, pop_df = pop_bis, sf = sf, partition = p, per_class = TRUE)
-    
-      presence_df <- bind_rows(presence_df, aggreg_class, disaggreg_class)
-    }
-    
-  }
-  
-  select_final_vars <- function(){
-    vars <- c('time', 'space', 'code', 'name', 'start', 'end', 'indicator', 'status', 'total', 'value', 'density', 'total_multi', 'value_multi', 'partition')
-    if(args$class) c(vars, 'class') else vars
-  }
-  
-  print('Preparing final file...')
-  presence_df <- presence_df %>% ungroup() %>%
-    select(select_final_vars()) %>%
-    mutate(status = replace_na(status, 'none'), name = replace_na(name, args$area)) %>%
-    replace(is.na(.), 0) %>%
-    filter(start <= 29 & end <= 30)
-    
-  file_name <- getFilePath(args$csv, 'presence.csv')
-  write_csv(presence_df, file_name)
-  print(paste('Saved as', file_name))
 }
+
+
+#' Calculate the presence fluctuation indicator
+#'
+#' Measures the variation in the number of people present in each spatial
+#' sector relative to its estimated resident population.
+#'
+#' The fluctuation rate is calculated as:
+#'
+#' \deqn{F_{s,t} = \frac{V_{s,t} - P_s}{P_s}}
+#'
+#' where:
+#' \itemize{
+#'   \item `V_s,t` is the weighted number of people present in sector `s`
+#'         during time interval `t`.
+#'   \item `P_s` is the estimated resident population of sector `s`.
+#' }
+#'
+#' When time is aggregated, the indicator represents the daily presence
+#' relative to the resident population. Otherwise, it is calculated for each
+#' hourly interval.
+#'
+#' The activity dataset includes people who stayed at home throughout the
+#' survey day, so their presence is included in the calculation.
+#'
+#' @param population_df Data frame containing the estimated population of each
+#'   spatial sector. Must include `sector` and `population` columns.
+#' @param hourly_activities_df Data frame containing hourly activity records.
+#'   Must include `pcode`, `coem`, `destination_sector`, `start` and `end`.
+#' @param aggregate_time Logical. If `TRUE`, aggregates presence over the
+#'   whole day for each sector. Otherwise, calculates the indicator for each
+#'   hourly interval.
+#'
+#' @return A data frame containing the spatial sector identifier and the
+#'   fluctuation value, with temporal columns when time is disaggregated.
+#'
+#' @seealso [countVisitorsBySector()]
+calculateFluctuation <- function(
+    population_df, 
+    hourly_activities_df,
+    aggregate_time = FALSE
+) {
+    message(paste('Computing PRESENCE FLUCTUATION indicator. Space: disaggregate. Time:', ifelse(aggregate_time, 'aggregate.', 'disaggregate.')))
+
+    visitors_df <- getMobilityCounts(
+        hourly_activities_df,
+        counting_unit = "movers",
+        group_vars = getMobilityGroupVars(
+            aggregate_time = aggregate_time,
+            aggregate_space = FALSE
+        )
+    )
+
+    visitors_df %>% 
+        left_join(
+            population_df,
+            by = c("destination_sector" = "sector")
+        ) %>%
+        conditionalTemporalGroupBy(aggregate_time) %>%
+        summarise(
+            fluctuation = (sum(count) - first(population)) /
+                        first(population),
+            .groups = "drop"
+        ) 
+}
+
+
+#' Calculate the presence density indicator
+#'
+#' Estimates the density of people present in each spatial sector, expressed
+#' as the number of people per square kilometer.
+#'
+#' Density is calculated by dividing the weighted number of people present
+#' in a sector by its surface area.
+#'
+#' When time is aggregated, the indicator represents the daily presence
+#' density. Otherwise, it is calculated for each hourly interval.
+#'
+#' The activity dataset includes people who stayed at home throughout the
+#' survey day, so their presence is included in the calculation.
+#'
+#' @param sectors_surface_df Data frame containing the surface area of each
+#'   spatial sector. Must include `code` and `sqkm` columns.
+#' @param hourly_activities_df Data frame containing hourly activity records.
+#'   Must include `pcode`, `coem`, `destination_sector`, `start` and `end`.
+#' @param aggregate_time Logical. If `TRUE`, aggregates presence over the
+#'   whole day for each sector. Otherwise, calculates the indicator for each
+#'   hourly interval.
+#'
+#' @return A data frame containing the spatial sector identifier and the
+#'   presence density, with temporal columns when time is disaggregated.
+#'
+#' @seealso [countVisitorsBySector()]
+calculateDensity <- function(
+    sectors_surface_df,
+    hourly_activities_df,
+    aggregate_time = FALSE
+) {
+    message(paste('Computing PRESENCE DENSITY indicator. Space: disaggregate. Time:', ifelse(aggregate_time, 'aggregate.', 'disaggregate.')))
+
+    visitors_df <- getMobilityCounts(
+        hourly_activities_df,
+        counting_unit = "movers",
+        group_vars = getMobilityGroupVars(
+            aggregate_time = aggregate_time,
+            aggregate_space = FALSE
+        )
+    )
+
+    visitors_df %>%
+        left_join(sectors_surface_df, by=c("destination_sector"="code")) %>%
+        conditionalTemporalGroupBy(aggregate_time) %>%
+        summarise(
+            density = as.numeric(sum(count) / sqkm),
+            .groups = "drop"
+        ) 
+}
+
+#' Calculate general presence
+#'
+#' Counts the weighted number of people present in spatial sectors over time.
+#'
+#' Presence can be calculated for each sector and hourly interval, aggregated
+#' over the day, aggregated across the whole territory, or aggregated across
+#' both space and time.
+#'
+#' The calculation uses activity records, which represent where people are
+#' present during the survey day. It therefore includes people who stayed at
+#' home throughout the day.
+#'
+#' @param hourly_activities_df Data frame containing hourly activity records.
+#'   Must include `pcode`, `coem`, `destination_sector`, `start` and `end`.
+#' @param aggregate_time Logical. If `TRUE`, aggregates presence over the
+#'   whole day. Otherwise, retains hourly intervals.
+#' @param aggregate_space Logical. If `TRUE`, aggregates presence across all
+#'   spatial sectors. Otherwise, retains sector-level results.
+#'
+#' @return A data frame containing the presence count and the spatial and
+#'   temporal dimensions selected for the calculation.
+#'
+#' @seealso [countVisitorsBySector()]
+calculateGeneralPresence <- function(
+    hourly_activities_df, 
+    aggregate_time = FALSE,
+    aggregate_space = FALSE
+) {
+    message(paste('Computing PRESENCE indicator. Space:',
+        ifelse(aggregate_space, 'aggregate.', 'disaggregate.'),
+        'Time:', 
+        ifelse(aggregate_time, 'aggregate.', 'disaggregate.')))
+
+    visitors_df <- getMobilityCounts(
+        hourly_activities_df,
+        counting_unit = "movers",
+        group_vars = getMobilityGroupVars(
+            aggregate_time = aggregate_time,
+            aggregate_space = FALSE
+        )
+    )
+
+    if (aggregate_space) {
+        result_df <- visitors_df %>%
+            conditionalSpatioTemporalGroupBy(aggregate_time, aggregate_space) %>%
+            summarise(
+                presence = sum(count) 
+            )
+    } else {
+        result_df <- visitors_df %>%
+            conditionalTemporalGroupBy(aggregate_time) %>%
+            summarise(
+                presence = sum(count), 
+                .groups = "drop"
+            )
+    }
+
+    if (!aggregate_time & !aggregate_space) {
+        complete <- result_df %>% checkTemporalCompleteness()
+
+        if (!complete) {
+            result_df <- completeHourlyData(
+                result_df, 
+                value_col = "presence"
+            )
+        }
+    }
+
+    return(result_df)
+}
+
+#' Calculate presence by category
+#'
+#' Counts the weighted number of people associated with each category in a
+#' given spatial and temporal context.
+#'
+#' Categories can describe activities performed at a location or transport
+#' modes used during trips. A person can contribute to multiple categories:
+#' their survey weight is counted in each category in which they appear.
+#'
+#' The input dataset determines the meaning of the resulting indicator:
+#' activity records describe presence at locations, while trip records
+#' describe movements between locations.
+#'
+#' @param reference_df Data frame containing hourly activity or trip records.
+#'   Must include `pcode`, `coem`, `destination_sector`, `start`, `end` and
+#'   the specified category column.
+#' @param category_col Character string specifying the column containing
+#'   the activity or transport-mode categories.
+#' @param aggregate_time Logical. If `TRUE`, aggregates presence over the
+#'   whole day. Otherwise, retains hourly intervals.
+#' @param aggregate_space Logical. If `TRUE`, aggregates presence across all
+#'   spatial sectors. Otherwise, retains sector-level results.
+#'
+#' @return A data frame containing the category-specific presence counts and
+#'   the spatial and temporal dimensions selected for the calculation.
+#'
+#' @seealso [countVisitorsBySector()]
+calculatePresenceByCategory <- function(
+    reference_df, 
+    category_col,
+    aggregate_time = FALSE, 
+    aggregate_space = FALSE
+) {
+    message(paste('Computing PRESENCE per',
+        category_col, '\nSpace:',
+        ifelse(aggregate_space, 'aggregate.', 'disaggregate.'),
+        'Time:', 
+        ifelse(aggregate_time, 'aggregate.', 'disaggregate.')))
+
+    visitors_df <- getMobilityCounts(
+        reference_df,
+        counting_unit = "movers",
+        group_vars = c(
+            getMobilityGroupVars(
+                aggregate_time = aggregate_time,
+                aggregate_space = FALSE
+            ),
+            category_col
+        )
+    )
+
+    if (aggregate_space) {
+        result_df <- visitors_df %>%
+            conditionalSpatioTemporalGroupBy(aggregate_time, aggregate_space) %>%
+            group_by(across(all_of(category_col)), .add = TRUE) %>%
+            summarise(
+                presence = sum(count) 
+            )
+    } else {
+        result_df <- visitors_df %>%
+            conditionalTemporalGroupBy(aggregate_time) %>%
+            group_by(across(all_of(category_col)), .add = TRUE) %>%
+            summarise(
+                presence = sum(count), 
+                .groups = "drop"
+            )
+    }
+
+    if (!aggregate_time & !aggregate_space) {
+        complete <- result_df %>% checkTemporalCompleteness(category_col)
+
+        if (!complete) {
+            result_df <- completeHourlyData(
+                result_df, 
+                value_col = "presence", 
+                category_col
+            )
+        }
+    }
+
+    return(result_df)
+
+}
+
+# -----------------------------------
+# Helpers
+# ------------------------------------
+
+#' Group presence data by spatial and temporal dimensions
+#'
+#' Groups a data frame according to the requested temporal aggregation level.
+#' Spatial sectors are always retained.
+#'
+#' When time is aggregated, records are grouped by spatial sector. Otherwise,
+#' they are grouped by spatial sector and hourly interval.
+#'
+#' @param data Data frame containing presence records.
+#' @param aggregate_time Logical. If `TRUE`, groups records by spatial sector
+#'   only. Otherwise, also groups by hourly interval.
+#'
+#' @return A grouped data frame.
+#'
+#' @keywords internal
+conditionalTemporalGroupBy <- function(data, aggregate_time) {
+    if (aggregate_time)
+        data %>% group_by(destination_sector)
+    else data %>% group_by(destination_sector, start, end)
+}
+
+#' Group presence data by spatial and temporal dimensions
+#'
+#' Creates groups according to the requested spatial and temporal
+#' aggregation levels.
+#'
+#' The resulting grouping is:
+#' \itemize{
+#'   \item Sector and time interval when neither dimension is aggregated.
+#'   \item Sector when time is aggregated.
+#'   \item Time interval when space is aggregated.
+#'   \item No grouping when both dimensions are aggregated.
+#' }
+#'
+#' @param data Data frame containing presence records.
+#' @param aggregate_time Logical. If `TRUE`, removes the temporal dimension
+#'   from the grouping.
+#' @param aggregate_space Logical. If `TRUE`, removes the spatial dimension
+#'   from the grouping.
+#'
+#' @return A grouped or ungrouped data frame, depending on the requested
+#'   aggregation levels.
+#'
+#' @keywords internal
+conditionalSpatioTemporalGroupBy <- function(data, 
+    aggregate_time = FALSE, aggregate_space = FALSE
+) {
+    if (aggregate_time & !aggregate_space) {
+        return(data %>% group_by(destination_sector))
+
+    } else if (aggregate_space & !aggregate_time) {
+        return(data %>% group_by(start, end))
+
+    } else if (!aggregate_space & !aggregate_time) {
+        return(data %>% group_by(destination_sector, start, end))
+    }
+
+    # Both space and time are aggregated
+    data %>% ungroup()
+}
+
+#' Check the temporal completeness of presence data
+#'
+#' Checks whether all expected hourly intervals are represented for each
+#' combination of spatial sector and, optionally, category.
+#'
+#' The expected intervals are defined by the `expected_hours` argument.
+#' The check considers only sectors and categories already present in the
+#' input data.
+#'
+#' @param data Data frame containing hourly presence records.
+#' @param category_col Optional character string specifying a category column.
+#' @param sector_col Character string specifying the spatial sector column.
+#' @param expected_hours Numeric vector containing the expected hourly
+#'   interval start values. Defaults to hours 4 through 28.
+#'
+#' @return A logical value: `TRUE` if all expected intervals are present for
+#'   every observed sector/category combination, and `FALSE` otherwise.
+#'
+#' @keywords internal
+checkTemporalCompleteness <- function(
+    data,
+    category_col = NULL,
+    sector_col = "destination_sector",
+    expected_hours = 4:28
+) {
+    group_cols <- c(sector_col, category_col)
+
+    expected <- data %>%
+        distinct(across(all_of(group_cols))) %>%
+        tidyr::crossing(start = expected_hours)
+
+    missing <- expected %>%
+        anti_join(
+            data %>% distinct(across(all_of(c(group_cols, "start")))),
+            by = c(group_cols, "start")
+        )
+
+    nrow(missing) == 0
+}
+
+#' Complete hourly presence data
+#'
+#' Adds missing expected hourly intervals for each observed combination of
+#' spatial sector and, optionally, category.
+#'
+#' Missing values in the specified indicator column are replaced with zero.
+#' The end of each hourly interval is set to one hour after its start.
+#'
+#' Only combinations of sectors and categories already present in the input
+#' data are completed.
+#'
+#' @param data Data frame containing hourly presence records.
+#' @param value_col Character string specifying the indicator column in which
+#'   missing values should be replaced with zero.
+#' @param category_col Optional character string specifying a category column.
+#' @param sector_col Character string specifying the spatial sector column.
+#' @param expected_hours Numeric vector containing the expected hourly
+#'   interval start values. Defaults to hours 4 through 28.
+#'
+#' @return A data frame containing the completed hourly intervals.
+#'
+#' @keywords internal
+completeHourlyData <- function(
+    data,
+    value_col,
+    category_col = NULL,
+    sector_col = "destination_sector",
+    expected_hours = 4:28
+) {
+    group_cols <- c(sector_col, category_col)
+
+    data %>%
+        tidyr::complete(
+            nesting(!!!rlang::syms(group_cols)),
+            start = expected_hours,
+            fill = setNames(list(0), value_col)
+        ) %>%
+        mutate(end = start + 1)
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

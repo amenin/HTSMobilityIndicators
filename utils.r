@@ -77,3 +77,33 @@ factorToNumeric <- function(x) (as.numeric(as.character(x)))
 getFilePath <- function(file_path, file_name){
   paste0(file_path, args$area, '/', file_name)
 }
+
+saveFlowsAsJson <- function(flows_df, config) {
+
+    flows_json <- flows_df %>%
+        mutate(
+            matrix = purrr::map(matrix, function(mat) {
+                list(
+                    sectors = rownames(mat),
+                    values = unname(asplit(mat, 1))
+                )
+            })
+        )
+
+    output_file <- getOutputFilePath(
+        config,
+        "flows_indicators.json",
+        "output"
+    )
+
+    jsonlite::write_json(
+        flows_json,
+        path = output_file,
+        dataframe = "rows",
+        auto_unbox = TRUE,
+        na = "null",
+        pretty = TRUE
+    )
+
+    message("Flow indicators saved to ", output_file)
+}

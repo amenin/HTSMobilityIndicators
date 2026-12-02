@@ -1,104 +1,319 @@
+#' Calculate all flow indicators
+#'
+#' Computes general flows and category-specific flows (by activity and
+#' transport mode), using both hourly and daily temporal aggregation.
+#'
+#' @param hourly_trips_df A data frame containing hourly trip records, including
+#'   person identifiers, trip information, origin and destination sectors,
+#'   survey weights (`coem`), activities and transport modes.
+#'
+#' @return A data frame combining all flow results. Each row represents a
+#'   temporal aggregation and, when applicable, a category. Flow matrices are
+#'   stored in a list-column.
+#'
+#' @seealso [calculateGeneralFlows()], [calculateFlowsByCategory()]
+calculateFlowIndicators <- function(hourly_trips_df) {
 
+    results <- c(
+        calculateGeneralFlows(
+            hourly_trips_df,
+            aggregate_time = FALSE
+        ),
 
-getIndicators <- function(df, sf, aggregate_time, indicator, partition, per_class = FALSE){
-  
-  group_vars <- function(multi = FALSE, space = TRUE){
-    vars <- if (indicator != 'general') c('status') else c()
-    vars <- if (multi) c('pcode', 'D1') else if (space) c(vars, 'origin', 'destin') else vars
-    vars <- if (aggregate_time) vars else c(vars, 'start', 'end')
-    if (per_class) c(vars, 'class') else vars
-  }
-  
-  distinct_vars <- function(){
-    vars <- c('pcode', 'D1')
-    vars <- if (aggregate_time) vars else c(vars, 'start', 'end')
-    if (per_class) c(vars, 'class') else vars
-  }
-  
-  # return the variables to select on the modes and activity indicators
-  select_vars <- function(status = TRUE){
-    vars <- c('total')
-    vars <- if (status) c(vars, 'status') else vars
-    vars <- if(aggregate_time) vars else c(vars, 'start')
-    if (per_class) c(vars, 'class') else vars
-  }
-  
-  print(paste(paste('Aggregate time:', aggregate_time), paste('Indicator:', indicator), ifelse(per_class, 'Per class', ''), sep = '. '))
-  
-  df <- if(indicator == 'activity') df %>% select(-T3) %>% rename(status = D5) else df %>% select(-D5) %>% rename(status = T3)
-  
-  if (indicator != 'general') # verify whether people do multiple trips for different reasons or using different modes of transport in the same time period
-    df <- df %>% group_by_at(group_vars(multi = TRUE)) %>%
-      mutate(status = ifelse(n_distinct(status) > 1, 'multi', status)) %>%
-      distinct_at(distinct_vars(), .keep_all = TRUE)
-  
-  df <- df %>% group_by_at(group_vars()) %>%
-    summarise(value = sum(coem)) %>%
-    group_by_at(group_vars(space = FALSE))
-  
-  list <- df %>% summarise_all(funs(matrix = list(.))) %>% as.tibble
-  
-  apply(list, 1, function(x) { 
-    df <- as.data.frame(t(do.call(rbind.data.frame, x)))
-    
-    start <- ncol(df)-2
-    end <- ncol(df)
-    
-    df <- df %>% select(start:end) %>% 
-      rename_at(vars(paste0('V', c(start:end))), ~ c('origin', 'dest', 'value')) %>%
-      mutate(origin = as.character(origin), dest = as.character(dest), value = as.numeric(as.character(value)))
-    
-    mat <- prepflows(mat = df, i = 'origin', j = 'dest', fij = "value")
-    
-    cols <- ncol(mat)-1
-    codes <- as.numeric(as.character(colnames(mat)))
-    indexing = data.frame(code = codes, index = c(0:cols), name = codes) %>%
-      mutate(name = mapvalues(name, from = sf$code, to = sf$name, warn_missing = FALSE))
-    list('start' = if(aggregate_time) 0 else x$start, 'end' = if(aggregate_time) 0 else x$end, 'status' = ifelse(is.null(x$status), 'none', x$status), 
-         'partition' = partition, 'indicator' = indicator, 'matrix' = list(mat), 'indexing'= list(indexing))
-  })
+        calculateGeneralFlows(
+            hourly_trips_df,
+            aggregate_time = TRUE
+        ),
+
+        calculateFlowsByCategory(
+            hourly_trips_df,
+            category_col = "activity",
+            multi_value = "multipurpose",
+            aggregate_time = FALSE
+        ),
+
+        calculateFlowsByCategory(
+            hourly_trips_df,
+            category_col = "activity",
+            multi_value = "multipurpose",
+            aggregate_time = TRUE
+        ),
+
+        calculateFlowsByCategory(
+            hourly_trips_df,
+            category_col = "transport_mode",
+            multi_value = "multimodal",
+            aggregate_time = FALSE
+        ),
+
+        calculateFlowsByCategory(
+            hourly_trips_df,
+            category_col = "transport_mode",
+            multi_value = "multimodal",
+            aggregate_time = TRUE
+        )
+    )
+
+    dplyr::bind_rows(results)
 }
 
-generateIndicators <- function(){
-  traj_df <- deplatraj_df %>% rename(origin = D3, destin = D7) %>% filter(origin %in% space_ref$DTIR & destin %in% space_ref$DTIR)
-  
-  traj_df <- traj_df %>%
-    mutate(T3 = mapvalues(T3, mode_ref$code, mode_ref$desc_en, warn_missing = FALSE)) %>%
-    mutate(T3 = replace_na(T3, 'walk')) %>%
-    mutate(D5 = mapvalues(D5, activity_ref$code, activity_ref$desc_en, warn_missing = FALSE))
-  
-  if (args$class)
-    traj_df <- traj_df %>% left_join(class_ref, by = c('pcode'='pcode')) # to calculate the presence per activity and class (state distribution plot)
-  
-  print('Expanding trips tables according to one-hour time intervals...')
-  trajexp <- expandTrajet(traj_df, flows = TRUE) # trajet table expanded per hour and per spatial location
-  
-  flows <- c()
-  
-  for (p in args$partitions){
-    print(paste('Computing flows for partition', p))
-    
-    traj_bis <- traj_bis <- trajexp %>% 
-      mutate(origin = mapvalues(origin, from = space_ref$DTIR, to = space_ref[[p]], warn_missing = FALSE)) %>%
-      mutate(destin = mapvalues(destin, from = space_ref$DTIR, to = space_ref[[p]], warn_missing = FALSE)) 
-    
-    file_name <- getFilePath(args$rds, paste0(p, '_surface.rds'))
-    print(paste('Loading shapefile from', file_name))
-    sf <- readRDS(file_name)
-      
-    for (i in c('general', 'activity', 'modes')){
-      aggreg <- getIndicators(df = traj_bis, sf = sf, aggregate_time = TRUE, partition = p, indicator = i)
-      disaggreg <- getIndicators(df = traj_bis, sf = sf, aggregate_time = FALSE, partition = p, indicator = i)
-      
-      flows <- c(flows, aggreg, disaggreg)
+#' Add records for trips with multiple categories
+#'
+#' Identifies trips associated with more than one distinct category and adds
+#' an additional record for each such trip, using the specified multi-category
+#' value. Original category records are retained.
+#'
+#' @param data A data frame containing hourly trip records.
+#' @param category_col The name of the column containing the categories to
+#'   examine (e.g. `"activity"` or `"transport_mode"`).
+#' @param multi_value The category value assigned to trips associated with
+#'   multiple distinct categories (e.g. `"multipurpose"` or `"multimodal"`).
+#'
+#' @return A data frame containing the original records and the additional
+#'   multi-category records.
+addMultiCategoryRecords <- function(data, category_col, multi_value) {
+
+    trip_keys <- c("pcode", "trip_number", "start", "end")
+
+    multi_trips <- data %>%
+        group_by(across(all_of(trip_keys))) %>%
+        summarise(
+            n_categories = n_distinct(.data[[category_col]], na.rm = TRUE),
+            .groups = "drop"
+        ) %>%
+        filter(n_categories > 1) %>%
+        select(all_of(trip_keys))
+
+    multi_records <- data %>%
+        semi_join(multi_trips, by = trip_keys) %>%
+        distinct(
+            across(all_of(c(
+                trip_keys, "coem", "origin_sector", "destination_sector"
+            )))
+        ) %>%
+        mutate(!!category_col := multi_value)
+
+    bind_rows(data, multi_records)
+}
+
+#' Aggregate origin-destination flows
+#'
+#' Aggregates survey weights to calculate flows between origin and destination
+#' sectors. Optionally, flows can be grouped by category and/or aggregated
+#' across the entire day.
+#'
+#' @param data A data frame containing hourly trip records, including origin
+#'   and destination sectors, survey weights (`coem`), and temporal information.
+#' @param category_col Optional name of the column used to group flows by
+#'   category. Defaults to `NULL`, meaning that flows are not split by category.
+#' @param aggregate_time Logical. If `TRUE`, aggregates flows across all
+#'   time intervals. If `FALSE`, preserves the hourly intervals.
+#'
+#' @return A data frame containing aggregated flows, with origin sector,
+#'   destination sector, flow value, and, when applicable, temporal and
+#'   category information.
+aggregateODFlows <- function(
+    data,
+    category_col = NULL,
+    aggregate_time = FALSE
+) {
+
+    group_cols <- c("origin_sector", "destination_sector")
+
+    if (!aggregate_time) {
+        group_cols <- c(group_cols, "start", "end")
     }
-    
-  }
-  
-  file_name <- getFilePath(args$csv, 'flows.json')
-  write_json(flows, file_name)
-  print(paste('Saved as', file_name))
+
+    if (!is.null(category_col)) {
+        group_cols <- c(group_cols, category_col)
+    }
+
+    data %>%
+        group_by(across(all_of(group_cols))) %>%
+        summarise(
+            flow = sum(coem, na.rm = TRUE),
+            .groups = "drop"
+        )
 }
 
-generateIndicators()
+#' Create an origin-destination flow matrix
+#'
+#' Converts aggregated origin-destination flows into a square matrix.
+#' Rows represent origin sectors, columns represent destination sectors,
+#' and cell values represent the corresponding flow weights. Missing
+#' origin-destination pairs are assigned a value of zero.
+#'
+#' @param od_flows_df A data frame containing aggregated origin-destination
+#'   flows, with `origin_sector`, `destination_sector`, and `flow` columns.
+#'
+#' @return A square numeric matrix representing the origin-destination flows.
+createFlowMatrix <- function(od_flows_df) {
 
+    matrix_data <- od_flows_df %>%
+        transmute(
+            origin = as.character(origin_sector),
+            destination = as.character(destination_sector),
+            flow = as.numeric(flow)
+        ) %>%
+        group_by(origin, destination) %>%
+        summarise(flow = sum(flow), .groups = "drop")
+
+    sectors <- unique(c(
+        matrix_data$origin,
+        matrix_data$destination
+    ))
+
+    flow_matrix <- matrix(
+        0,
+        nrow = length(sectors),
+        ncol = length(sectors),
+        dimnames = list(sectors, sectors)
+    )
+
+    flow_matrix[
+        cbind(
+            match(matrix_data$origin, sectors),
+            match(matrix_data$destination, sectors)
+        )
+    ] <- matrix_data$flow
+
+    return(flow_matrix)
+}
+
+#' Calculate general origin-destination flows
+#'
+#' Computes origin-destination flow matrices without distinguishing between
+#' activities or transport modes. Matrices can be calculated separately for
+#' each hourly interval or aggregated across the entire day.
+#'
+#' @param hourly_trips_df A data frame containing hourly trip records, including
+#'   origin and destination sectors and survey weights (`coem`).
+#' @param aggregate_time Logical. If `TRUE`, calculates one matrix aggregating
+#'   all time intervals. If `FALSE`, calculates one matrix per hourly interval.
+#'
+#' @return A list of data frames containing flow matrices and their temporal
+#'   aggregation information. Each matrix is stored in a list-column.
+#'
+#' @seealso [aggregateODFlows()], [createFlowMatrix()]
+calculateGeneralFlows <- function(
+    hourly_trips_df,
+    aggregate_time = FALSE
+) {
+
+    message(
+        "Computing general flows. Aggregate time: ",
+        aggregate_time
+    )
+
+    od_flows_df <- aggregateODFlows(
+        hourly_trips_df,
+        aggregate_time = aggregate_time
+    )
+
+    if (aggregate_time) {
+        flow_matrix <- createFlowMatrix(od_flows_df)
+
+        return(list(tibble(
+            aggregate_time = TRUE,
+            matrix = list(flow_matrix)
+        )))
+    }
+
+    groups <- od_flows_df %>%
+        group_by(start, end) %>%
+        group_split()
+
+    group_keys <- od_flows_df %>%
+        group_by(start, end) %>%
+        group_keys()
+
+    purrr::map2(groups, seq_along(groups), function(group, i) {
+        flow_matrix <- createFlowMatrix(group)
+
+        tibble(
+            start = as.numeric(group_keys$start[i]),
+            end = as.numeric(group_keys$end[i]),
+            aggregate_time = FALSE,
+            matrix = list(flow_matrix)
+        )
+    })
+}
+
+#' Calculate category-specific origin-destination flows
+#'
+#' Computes origin-destination flow matrices grouped by a specified category,
+#' such as activity or transport mode. Trips associated with multiple distinct
+#' categories retain their individual category records and receive an
+#' additional record classified using the corresponding multi-category value.
+#' Matrices can be calculated separately for each hourly interval or
+#' aggregated across the entire day.
+#'
+#' @param hourly_trips_df A data frame containing hourly trip records, including
+#'   origin and destination sectors, survey weights (`coem`), and category
+#'   information.
+#' @param category_col The name of the column used to group flows by category
+#'   (e.g. `"activity"` or `"transport_mode"`).
+#' @param multi_value The category value assigned to trips associated with
+#'   multiple distinct categories (e.g. `"multipurpose"` or `"multimodal"`).
+#' @param aggregate_time Logical. If `TRUE`, calculates matrices aggregated
+#'   across all time intervals. If `FALSE`, calculates matrices separately
+#'   for each hourly interval.
+#'
+#' @return A list of data frames containing category-specific flow matrices,
+#'   category information, and temporal aggregation information. Each matrix
+#'   is stored in a list-column.
+#'
+#' @seealso [addMultiCategoryRecords()], [aggregateODFlows()],
+#'   [createFlowMatrix()]
+calculateFlowsByCategory <- function(
+    hourly_trips_df,
+    category_col,
+    multi_value,
+    aggregate_time = FALSE
+) {
+
+    message(
+        "Computing flows by ", category_col,
+        ". Aggregate time: ", aggregate_time
+    )
+
+    data <- addMultiCategoryRecords(
+        hourly_trips_df,
+        category_col = category_col,
+        multi_value = multi_value
+    )
+
+    od_flows_df <- aggregateODFlows(
+        data,
+        category_col = category_col,
+        aggregate_time = aggregate_time
+    )
+
+    group_cols <- category_col
+
+    if (!aggregate_time) {
+        group_cols <- c(group_cols, "start", "end")
+    }
+
+    groups <- od_flows_df %>%
+        group_by(across(all_of(group_cols))) %>%
+        group_split()
+
+    group_keys <- od_flows_df %>%
+        group_by(across(all_of(group_cols))) %>%
+        group_keys()
+
+    purrr::map2(groups, seq_along(groups), function(group, i) {
+
+        flow_matrix <- createFlowMatrix(group)
+
+        tibble(
+            start = if (aggregate_time) NA_real_ else as.numeric(group_keys$start[i]),
+            end = if (aggregate_time) NA_real_ else as.numeric(group_keys$end[i]),
+            category = group_keys[[category_col]][i],
+            category_type = category_col,
+            aggregate_time = aggregate_time,
+            matrix = list(flow_matrix)
+        )
+    })
+}

@@ -12,7 +12,9 @@ parser$add_argument('-class', action='store_true', help = 'whether to calculate 
 loadPackages(c('plyr', 'tidyverse', 'flows', 'jsonlite'))
 
 # Modules of indicators calculations
-source("presence_refactored.r")
+source("presence.r")
+source("flows.r")
+source("mobility.r")
 
 # TODO: revise this, these files should be created inside derivation.R
 # if (args$class){
@@ -51,20 +53,82 @@ readReferenceFiles <- function(config) {
 run_indicators <- function(area, config_path) {
   	config <- setConfig(config_path) # Load and validate config
 	
+	message(paste('Calculating indicators for', area, 'HTS.'))
+
+	run_presence_indicators(config)
+
+	run_flows_indicators(config)
+
+	run_mobility_indicators(config)
+}
+
+run_presence_indicators <- function(config) {
+	presence_results <- list()
 	for (partition in config$spatial_partitions) {
 		intermediate_data <- readIntermediateFiles(config, partition)
-		# reference_data <- readReferenceFiles(config, partition)
 
-		print(paste('Generating presence indicators for', area, 'area'))
-		calculatePresenceIndicators(
+		message(paste('Calculating presence indicators for', partition, 'partition...'))
+
+		presence_results[[partition]] <- calculatePresenceIndicators(
 			intermediate_data$sectors_surface_df,
 			intermediate_data$population_df,
 			intermediate_data$hourly_activity_df,
 			intermediate_data$hourly_trips_df
-		)
+		) %>%
+		mutate(partition = partition)
 	}
-	
+
+	presence_df <- dplyr::bind_rows(presence_results)
+
+	readr::write_csv(
+		presence_df,
+		getOutputFilePath(config, paste0("presence_indicators", ".csv"), "output")
+	)
 }
+
+run_flows_indicators <- function(config) {
+	flows_results <- list()
+	for (partition in config$spatial_partitions) {
+		intermediate_data <- readIntermediateFiles(config, partition)
+
+		message(paste('Calculating flow indicators for', partition, 'partition...'))
+
+		flows_results[[partition]] <- calculateFlowIndicators(
+			intermediate_data$hourly_flows_df
+		) %>%
+		mutate(partition = partition)
+	}
+
+	flows_df <- dplyr::bind_rows(flows_results)
+
+    saveFlowsAsJson(flows_df, config)
+}
+
+run_mobility_indicators <- function(config) {
+	mobility_results <- list()
+	for (partition in config$spatial_partitions) {
+		intermediate_data <- readIntermediateFiles(config, partition)
+
+		message(paste('Calculating mobility indicators for', partition, 'partition...'))
+
+		mobility_results[[partition]] <- calculateMobilityIndicators(
+			intermediate_data$hourly_flows_df,
+			config$objects
+		) %>%
+		mutate(partition = partition)
+	}
+
+	mobility_df <- dplyr::bind_rows(mobility_results)
+
+	output_file <- getOutputFilePath(
+		config,
+		"mobility_indicators.csv",
+		"output"
+	)
+
+	readr::write_csv(mobility_df, output_file)
+}
+
 
 # Main execution
 main <- function() {

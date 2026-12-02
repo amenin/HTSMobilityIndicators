@@ -81,3 +81,9 @@ shapefile_paths:
 
 spatial_partitions: 
   - "D10"
+  - "D30"
+  - "DTIR"
+
+objects:
+  - "trips"
+  - "movers"
