@@ -42,25 +42,16 @@ estimatePopulationBySector <- function(data, partition) {
     message(paste("Estimating population per sector in partition", partition))
   
     data %>%
-        select(hcode, pcode, sector, P25, coem) %>%
-        # P25 is the HTS code for activity/movement status
-        # NA values mean data is missing, treat as not_mov (code 2)
-        mutate(P25 = ifelse(is.na(P25), 2, P25)) %>%
-        # Keep only valid codes (1=mover, 2=non-mover)
-        # Remove codes 3 and 4 (non-considered displacements)
-        filter(P25 <= 2) %>%
         # Aggregate by spatial location (TIRA) and movement status
         # Sum the expansion weights (coem) to get total population
-        group_by(sector, P25) %>%
+        group_by(sector, moving_state) %>%
         summarise(total = sum(coem)) %>%
         # Convert from long format (one row per status) to wide format (columns for each status)
-        spread(P25, total) %>%
+        spread(moving_state, total) %>%
         rename(
             moving_people = '1', 
             stationary_people = '2'
         ) %>%
-        # Replace any remaining NA values with 0 (indicates no data for that status)
-        # replace(is.na(.), 0) %>%
         mutate(population = moving_people + stationary_people) 
 } 
 
@@ -315,8 +306,68 @@ expandTripsToHourlyIntervals <- function(config, flows = FALSE) {
         saveRDS(data_df, getOutputFilePath(config, file_name, 'intermediate'))
     }
 }
+
+deriveActivitySequences <- function(config) {
+    trips_with_home_activity_df <- getIntermediateFile(config, "trips_with_home_activity.rds")
+
+    if (is.null(trips_with_home_activity_df)) {
+        stop("Missing necessary intermediate file. Please check the prepare_data.R workflow.")
+    }
+
+    trips_with_home_activity_df %>%
+        group_by(pcode) %>%
+        mutate(index = row_number()) %>%
+        mutate(
+            start = pmin(convertToMinutes(start_hour, start_minutes), 1740),
+            end = if_else(
+                is.na(lead(index)) | lead(index) == 1,
+                convertToMinutes(29, 0),
+                convertToMinutes(lead(start_hour), lead(start_minutes))
+            ), 
+            end = pmin(end, 1740)
+        ) %>%
+        rename(space = D7) %>%
+        select(pcode, space, start, end, activity)
+
+}
+
+deriveTransportModeSequences <- function(config) {
+    trips_with_legs_df <- getIntermediateFile(config, "trips_with_legs.rds")
+
+    if (is.null(trips_with_legs_df)) {
+        stop("Please check the prepare_data.R workflow.")
+    }
+
+    trips_with_legs_df %>% 
+        mutate(
+            start = pmin(convertToMinutes(start_hour, start_minutes)),
+            end = pmin(convertToMinutes(end_hour, end_minutes))
+        ) %>%
+        select(pcode, start, end, transport_mode)
+}
+
+deriveCategoriesSequences <- function(config) {
+    activity_sequences <- deriveActivitySequences(config)
+    transport_mode_sequences <- deriveTransportModeSequences(config)
+
+    bind_rows(activity_sequences, transport_mode_sequences) %>%
+        arrange(pcode, start, end) %>%
+        mutate(
+            transport_mode = replace_na(transport_mode, "stay"),
+            activity = replace_na(activity, "moving"),
+            space = replace_na(as.character(space), "*")
+        ) %>% 
+        saveRDS(getOutputFilePath(
+            config, "category_sequences.rds", 'intermediate'))
+}
+
+
 # ----------------------------------------
 # Helper functions
+
+convertToMinutes <- function(hour, minute, max_time = 1740) {
+    pmin(hour * 60 + minute, max_time)
+}
 
 group_vars <- function(trajet = FALSE, flows = FALSE) {
   vars <- c('pcode')
@@ -357,6 +408,7 @@ toSpatialPartition <- function(x, target, space_ref) {
 #'   \item Adds initial home-activity records.
 #'   \item Expands activities into hourly intervals.
 #'   \item Expands trips into hourly intervals.
+#'   \item Organize trips into sequences of stays and moves 
 #' }
 #'
 #' @param config Project configuration loaded from a YAML file.
@@ -369,6 +421,8 @@ prepareDerivedDatasets <- function(config) {
     expandActivitiesToHourlyIntervals(config)
     expandTripsToHourlyIntervals(config)
     expandTripsToHourlyIntervals(config, flows = TRUE)
+
+    deriveCategoriesSequences(config)
 }
 
 

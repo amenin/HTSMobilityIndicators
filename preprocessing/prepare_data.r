@@ -25,7 +25,7 @@ source("preprocessing/spatial_processing.R")
 source("preprocessing/cleaning.R")
 source("preprocessing/dataset_derivation.R")
 
-run_processing <- function(area, config_path) {
+run_processing <- function(config_path) {
 	config <- setConfig(config_path) # Load and validate config
 
 	message(paste("Processing territorial partitions:", length(config$partitions), "files"))
@@ -45,7 +45,7 @@ run_processing <- function(area, config_path) {
 # Main execution
 main <- function() {
   args <- parser$parse_args()
-  run_processing(args$area, args$config)
+  run_processing(args$config)
 }
 
 # Run only when explicitly executed as a script

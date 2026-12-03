@@ -79,7 +79,12 @@ cleanHTSFiles <- function(config) {
 		output_name = "persons_weighted",
         record_id = "PP2",
         coem_ref = coem_ref
-    )
+    ) %>% 
+    completePersonInfo(config) %>%
+    select(hcode, pcode, TIRA, moving_state, coem, 
+        names(config$variables_mapping$socio_demographics))
+
+    saveHTSFile(persons, config, "persons_weighted")
 
 	# TODO: check whether this is used downstrem ; we might no need to save it as a file
     # Transport legs
@@ -122,6 +127,54 @@ renameTemporalVariables <- function(data) {
 			end_hour = D8A, 
 			end_minutes = D8B
 		)	
+}
+
+completePersonInfo <- function(data, config) {
+    socio_demographics_ref <- loadReferenceFile(config, "socio_demographics")
+
+    mapping <- config$variables_mapping$socio_demographics
+    
+    rename_args <- rlang::set_names(
+        unname(unlist(mapping)),
+        names(mapping)  
+    )
+
+    data %>% 
+        dplyr::rename(all_of(c(moving_state = config$variables_mapping$moving_state))) %>%
+        # NA values mean data is missing, treat as not_mov (code 2)
+        mutate(moving_state = coalesce(as.numeric(moving_state), 2)) %>%
+        # Keep only valid codes (1=mover, 2=non-mover)
+        # Remove codes 3 and 4 (non-considered moving states)
+        filter(moving_state <= 2) %>%
+        mapReferenceValues(socio_demographics_ref) %>%
+        # Rename socio-demographic variables according to config_*.yaml
+        dplyr::rename(!!!rename_args)
+}
+
+mapReferenceValues <- function(df, reference) {
+
+    variables_to_map <- intersect(
+        names(df),
+        unique(reference$variable)
+    )
+
+    df %>%
+        mutate(
+            across(
+                all_of(variables_to_map),
+                ~ {
+                    variable_ref <- reference %>%
+                        filter(variable == cur_column())
+
+                    plyr::mapvalues(
+                        as.numeric(.x),
+                        from = variable_ref$value,
+                        to = variable_ref$desc_en,
+                        warn_missing = FALSE
+                    )
+                }
+            )
+        )
 }
 
 normalizeActivities <- function(data, config) {
@@ -170,6 +223,7 @@ toPullingSectors <- function(data, config) {
 		# Filter out trips going outside the studied territory
 		filter(D3 %in% space_ref$DTIR & D7 %in% space_ref$DTIR)
 }
+
 
 createUniqueCodes <- function(data, col) {
   data %>%

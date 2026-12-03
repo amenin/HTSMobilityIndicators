@@ -33,7 +33,7 @@ input_files:
 # Location can be anywhere in the repository
 reference_files:
   space: "data/config/grenoble/space_ref.csv"
-  semantic: "data/config/grenoble/semantic_ref.csv"
+  socio_demographics: "data/config/grenoble/semantic_ref.csv"
   activities: "data/config/grenoble/activity_ref.csv"
   modes: "data/config/grenoble/modes_ref.csv"
 
@@ -70,7 +70,29 @@ variables_mapping:
   coem: COEm
   
   # Person columns
-  moving: P25
+  moving_state: P25
+
+  socio_demographics:
+    sex: P2
+    age: P4
+    occupation: P9
+    profession: P11
+    work_shift: P9c
+    working_hours: P9d
+
+  # Frequency of transport mode usage
+  transport_mode_use_frequency:
+    bicycle: P19
+    motorbike: P20
+    car_driver: P21
+    car_passenger: P22
+    urban_bus: P23b
+    tram: P24
+    other_urban_transport: P23c
+    coach: P24b
+    regional_train: P24c 
+  
+
 
 # Territorial partitions to process
 shapefile_paths:

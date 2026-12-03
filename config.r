@@ -61,7 +61,7 @@ validateConfig <- function(config) {
   }
   
   # Check required reference files (variables_mapping is now in YAML config section)
-  required_refs <- c('semantic', 'activities', 'modes')
+  required_refs <- c('socio_demographics', 'activities', 'modes', "space")
   missing_refs <- setdiff(required_refs, names(config$reference_files))
   if (length(missing_refs) > 0) {
     stop(paste("Missing reference file configurations:", paste(missing_refs, collapse=", ")))

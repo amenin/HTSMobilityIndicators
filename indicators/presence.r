@@ -1,4 +1,4 @@
-source("indicator_calculator_helpers.r")
+source("indicators/indicator_calculator_helpers.r")
 
 calculatePresenceIndicators <- function(
     sectors_surface_df,

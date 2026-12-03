@@ -12,9 +12,10 @@ parser$add_argument('-class', action='store_true', help = 'whether to calculate 
 loadPackages(c('plyr', 'tidyverse', 'flows', 'jsonlite'))
 
 # Modules of indicators calculations
-source("presence.r")
-source("flows.r")
-source("mobility.r")
+source("indicators/presence.r")
+source("indicators/flows.r")
+source("indicators/mobility.r")
+source("indicators/activity_sequences.r")
 
 # TODO: revise this, these files should be created inside derivation.R
 # if (args$class){
@@ -50,16 +51,50 @@ readReferenceFiles <- function(config) {
     )
 }
 
-run_indicators <- function(area, config_path) {
+run_indicators <- function(config_path) {
   	config <- setConfig(config_path) # Load and validate config
 	
-	message(paste('Calculating indicators for', area, 'HTS.'))
+	message(paste('Calculating indicators for', config$dataset$name))
 
 	run_presence_indicators(config)
 
 	run_flows_indicators(config)
 
 	run_mobility_indicators(config)
+
+	run_sequences_classification(config)
+}
+
+run_sequences_classification <- function(config) {
+	sequences_df <- getIntermediateFile(config, "category_sequences.rds")
+	persons_df <- getIntermediateFile(config, "persons_weighted.rds")
+
+	if (is.null(sequences_df) | is.null(persons_df)) {
+		stop("Required file missing. Check the prepare_data.r pipeline.")
+	}
+
+	## Sampling for testing (extract on a test file)
+	set.seed(123)
+
+	sample_pcodes <- sequences_df %>%
+		ungroup() %>%
+		distinct(pcode) %>%
+		slice_sample(prop = 0.1)
+
+	sequences_sample <- sequences_df %>%
+		semi_join(sample_pcodes, by = "pcode")
+
+	results <- classifySequences(sequences_sample, persons_df)
+
+	readr::write_csv(
+		results$sequences,
+		getOutputFilePath(config, "individual_sequences.csv", "output")
+	)
+
+	readr::write_csv(
+		results$class_profiles,
+		getOutputFilePath(config, "class_demographic_profiles.csv", "output")
+	)
 }
 
 run_presence_indicators <- function(config) {
@@ -82,7 +117,7 @@ run_presence_indicators <- function(config) {
 
 	readr::write_csv(
 		presence_df,
-		getOutputFilePath(config, paste0("presence_indicators", ".csv"), "output")
+		getOutputFilePath(config, "presence_indicators.csv", "output")
 	)
 }
 
