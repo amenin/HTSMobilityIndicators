@@ -14,5 +14,7 @@ config = setConfig("config_grenoble.yaml")
 
 source("preprocessing/prepare_data.r")
 
-#run_processing("config_grenoble.yaml")
-cleanHTSFiles(config)
+# run_processing("config_grenoble.yaml")
+#cleanHTSFiles(config)
+
+prepareDerivedDatasets(config)

@@ -31,7 +31,7 @@ getMobilityGroupVars <- function(
     spatial_vars <- if (aggregate_space) {
         character()
     } else {
-        "destination_sector"
+        "destination"
     }
 
     temporal_vars <- if (aggregate_time) {
@@ -49,7 +49,7 @@ getMobilityGroupVars <- function(
 #' Calculates weighted counts of trips or distinct movers for the specified
 #' grouping variables. For movers, each person is counted only once within
 #' each group. Counts are weighted using the survey expansion coefficient
-#' (`coem`).
+#' (`household_weight`).
 
 getMobilityCounts <- function(data, counting_unit, group_vars) {
 
@@ -68,7 +68,7 @@ getMobilityCounts <- function(data, counting_unit, group_vars) {
     data %>%
         group_by(across(all_of(group_vars))) %>%
         summarise(
-            count = sum(coem, na.rm = TRUE),
+            count = sum(household_weight, na.rm = TRUE),
             .groups = "drop"
         )
 }

@@ -17,7 +17,7 @@
 #' @return Saves `population.rds` in the intermediate data directory.
 
 estimatePopulationBySpatialPartition <- function(config) {
-    persons_df <- getIntermediateFile(config, "persons_weighted.rds")
+    persons_df <- getIntermediateFile(config, "persons.rds")
 
     if (is.null(persons_df)) {
         stop("Please check the prepare_data.R workflow.")
@@ -27,94 +27,21 @@ estimatePopulationBySpatialPartition <- function(config) {
 
 
     for (partition in config$spatial_partitions) {
-        data_df <- persons_df %>% mutate(
-            sector = toSpatialPartition(TIRA, partition, space_ref)
-        )
+        result_df <- persons_df %>% 
+            mutate(sector = as.numeric(toSpatialPartition(pulling_zone, partition, space_ref))) %>%
+            group_by(sector, moving_state) %>%
+            summarise(
+                total = sum(household_weight),
+                .groups = "drop"
+            ) %>%
+            # Convert from long format (one row per status) to wide format (columns for each status)
+            spread(moving_state, total) %>%
+            mutate(population = moving + stationary)
 
-        result_df <- estimatePopulationBySector(data_df, partition)
-
-        file_name <- paste0(partition,'_population.rds')
-        saveRDS(result_df, getOutputFilePath(config, file_name, 'intermediate'))
+        file_name <- paste0(partition,'_population')
+        saveIntermediateFile(result_df, config, file_name)
     }
 }
-
-estimatePopulationBySector <- function(data, partition) {
-    message(paste("Estimating population per sector in partition", partition))
-  
-    data %>%
-        # Aggregate by spatial location (TIRA) and movement status
-        # Sum the expansion weights (coem) to get total population
-        group_by(sector, moving_state) %>%
-        summarise(total = sum(coem)) %>%
-        # Convert from long format (one row per status) to wide format (columns for each status)
-        spread(moving_state, total) %>%
-        rename(
-            moving_people = '1', 
-            stationary_people = '2'
-        ) %>%
-        mutate(population = moving_people + stationary_people) 
-} 
-
-# TODO: revise these two methods as it uses act_class_ref.rds, check where and whether it is being created
-#' Estimate population by spatial sector and activity class
-#'
-#' Estimates the population represented by the HTS survey for each
-#' spatial sector and activity class, using the survey expansion
-#' coefficient (`coem`).
-#'
-#' The calculation is performed only if an activity-class reference
-#' file (`act_class_ref.rds`) is available.
-#'
-#' @param config Project configuration loaded from a YAML file.
-#'
-#' @return Saves `pop_class.rds` in the intermediate data directory.
-estimatePopulationPerActivityClass <- function(config) {
-    persons_df <- getIntermediateFile(config, "persons_weighted.rds")
-
-    if (is.null(persons_df)) {
-        stop("Please check the prepare_data.R workflow.")
-    }
-
-    message("Estimating population per pulling sector and activity class...")
-
-    class_path <- getOutputFilePath(config, 'act_class_ref.rds', 'intermediate')
-
-    if (file.exists(class_path)) {
-        print("Computing population per activity class...")
-        class_ref <- readRDS(class_path)
-        
-        # This computes population broken down by both spatial location and person class
-        computePopulationPerClass(df = persons_df, class_ref = class_ref, 
-                                    file_name = getOutputFilePath(config, 'pop_class.rds', 'intermediate'),
-                                    config = config)
-    }
-}
-
-## -----------------------------------------------------------------------------------------------------
-# once the trajectories are classified, the population per class can be calculated through this function
-# df : table personne
-# class_ref : the classes of people according to activities or modes of transport
-computePopulationPerClass <- function(df, class_ref, file_name){
-  population_df <- df %>%
-    # this should be taken care of on cleaning.R 
-    # mutate(hcode = getHCode(TIRA, PP2, ECH), pcode = getPCode(TIRA, PP2, ECH, P0)) %>%
-    left_join(class_ref, by = c('pcode')) %>%
-    left_join(coem_ref, by = c('hcode')) %>%
-    select(TIRA, P25, coem, class) %>%
-    mutate(P25 = replace_na(P25, 2)) %>% # if the person did not report what they were doing in the eve we assume they did not move
-    filter(P25 <= 2) %>% # we remove the codes for non-considered displacements, i.e. 3 and 4
-    group_by(TIRA, P25, class) %>%
-    summarise(total = sum(coem)) %>%
-    spread(P25, total) %>%
-    rename(pop = '1', not_mov = '2') %>%
-    mutate(pop = ifelse(is.na(pop), not_mov, pop), class = replace_na(class, 'not_mov')) %>%
-    select(TIRA, class, pop) %>%
-    rename(code = TIRA)
-  
-  saveRDS(population_df, file_name)
-  print(paste('Saved as', file_name))
-}
-
 
 #' Add initial home-activity records
 #'
@@ -145,7 +72,7 @@ computePopulationPerClass <- function(df, class_ref, file_name){
 #' @seealso [expandActivitiesToHourlyIntervals()]
 #' @export
 addInitialHomeActivities <- function(config) {
-    trips_df <- getIntermediateFile(config, "trips_cleaned.rds")
+    trips_df <- getIntermediateFile(config, "trips.rds")
 
     if (is.null(trips_df)) {
         stop("Please check the prepare_data.R workflow.")
@@ -161,22 +88,22 @@ addInitialHomeActivities <- function(config) {
             initial_home <- first_trip %>%
             mutate(across(everything(), ~ .x[NA_integer_])) %>%
             mutate(
-                TIRA = first_trip$TIRA[[1]],
-                D1 = first_trip$D1[[1]],
-                D7 = first_trip$D3[[1]],
+                pulling_zone = first_trip$pulling_zone[[1]],
+                trip_nb = first_trip$trip_nb[[1]],
+                destination = first_trip$origin[[1]],
                 activity = first_trip$activity_before[[1]],
-                start_hour = 4,
-                start_minutes = 0,
-                end_hour = first_trip$start_hour[[1]],
-                end_minutes = first_trip$start_minutes[[1]],
-                coem = first_trip$coem[[1]]
+                depart_hour = 4,
+                depart_min = 0,
+                arrival_hour = first_trip$depart_hour[[1]],
+                arrival_min = first_trip$depart_min[[1]],
+                household_weight = first_trip$household_weight[[1]]
             )
 
             bind_rows(initial_home, .x)
         }) %>%
         ungroup()
 
-    saveRDS(trips_expanded, getOutputFilePath(config, 'trips_with_home_activity.rds', 'intermediate'))
+    saveIntermediateFile(trips_expanded, config, "trips_with_home_activity")
 }
 
 #' Expand activity intervals into hourly intervals
@@ -205,8 +132,8 @@ expandActivitiesToHourlyIntervals <- function(config){
 
     temp_df <- trips_expanded_df %>%
         group_by(pcode) %>%
-        mutate(start = start_hour, 
-            end = ifelse(is.na(lead(end_hour)), 29, lead(end_hour)),
+        mutate(start = depart_hour, 
+            end = ifelse(is.na(lead(arrival_hour)), 29, lead(arrival_hour)),
             dura = end - start, 
             times = ifelse(dura == 0, 1, dura))
     
@@ -224,11 +151,9 @@ expandActivitiesToHourlyIntervals <- function(config){
     space_ref <- loadReferenceFile(config, "space")
     for (partition in config$spatial_partitions) {
         data_df <- temp_df %>%
-            mutate(destination_sector = toSpatialPartition(D7, partition, space_ref)) %>%
-            select(-D7)
+            mutate(destination = toSpatialPartition(destination, partition, space_ref))
         
-        file_name <- paste0(partition, '_hourly_activity_intervals.rds') # Add partition to the name 
-        saveRDS(data_df, getOutputFilePath(config, file_name, 'intermediate'))
+        saveIntermediateFile(data_df, config, paste0(partition, '_hourly_activity_intervals'))
     }
 }
 
@@ -267,7 +192,7 @@ expandTripsToHourlyIntervals <- function(config, flows = FALSE) {
 
     temp_df <- trips_legs_df %>%
         group_by(pcode) %>%
-        mutate(start = start_hour, end = start_hour,
+        mutate(start = depart_hour, end = depart_hour,
             dura = end - start, 
             times = ifelse(dura == 0, 1, trunc(dura)))
     
@@ -283,27 +208,21 @@ expandTripsToHourlyIntervals <- function(config, flows = FALSE) {
             start = ifelse(dura > 1, start + index - 1, start), 
             end = start + 1) %>%
         select(select_vars(trajet = TRUE, flows = flows)) 
-        
-    if (flows) {
-        temp_df <- temp_df %>% 
-            dplyr::rename(trip_number = D1)
-    }
 
     space_ref <- loadReferenceFile(config, "space")
     for (partition in config$spatial_partitions) {
         data_df <- temp_df %>%
-            mutate(destination_sector = toSpatialPartition(D7, partition, space_ref)) %>%
-            select(-D7)
+            mutate(destination = toSpatialPartition(destination, partition, space_ref))
 
         if (flows) {
             data_df <- data_df %>%
-                mutate(origin_sector = toSpatialPartition(D3, partition, space_ref)) %>%
-                select(-D3)
+                mutate(origin = toSpatialPartition(origin, partition, space_ref))
         }
         
-        file_name <- if (flows) "hourly_od_flows.rds" else "hourly_trip_intervals.rds"
+        file_name <- if (flows) "hourly_od_flows" else "hourly_trip_intervals"
         file_name <- paste0(partition, "_", file_name) # Add partition to the name 
-        saveRDS(data_df, getOutputFilePath(config, file_name, 'intermediate'))
+
+        saveIntermediateFile(data_df, config, file_name)
     }
 }
 
@@ -318,15 +237,15 @@ deriveActivitySequences <- function(config) {
         group_by(pcode) %>%
         mutate(index = row_number()) %>%
         mutate(
-            start = pmin(convertToMinutes(start_hour, start_minutes), 1740),
+            start = pmin(convertToMinutes(depart_hour, depart_min), 1740),
             end = if_else(
                 is.na(lead(index)) | lead(index) == 1,
                 convertToMinutes(29, 0),
-                convertToMinutes(lead(start_hour), lead(start_minutes))
+                convertToMinutes(lead(depart_hour), lead(depart_min))
             ), 
             end = pmin(end, 1740)
         ) %>%
-        rename(space = D7) %>%
+        rename(space = destination) %>%
         select(pcode, space, start, end, activity)
 
 }
@@ -340,8 +259,8 @@ deriveTransportModeSequences <- function(config) {
 
     trips_with_legs_df %>% 
         mutate(
-            start = pmin(convertToMinutes(start_hour, start_minutes)),
-            end = pmin(convertToMinutes(end_hour, end_minutes))
+            start = pmin(convertToMinutes(depart_hour, depart_min)),
+            end = pmin(convertToMinutes(arrival_hour, arrival_min))
         ) %>%
         select(pcode, start, end, transport_mode)
 }
@@ -350,15 +269,15 @@ deriveCategoriesSequences <- function(config) {
     activity_sequences <- deriveActivitySequences(config)
     transport_mode_sequences <- deriveTransportModeSequences(config)
 
-    bind_rows(activity_sequences, transport_mode_sequences) %>%
+    sequences_df <- bind_rows(activity_sequences, transport_mode_sequences) %>%
         arrange(pcode, start, end) %>%
         mutate(
             transport_mode = replace_na(transport_mode, "stay"),
             activity = replace_na(activity, "moving"),
             space = replace_na(as.character(space), "*")
-        ) %>% 
-        saveRDS(getOutputFilePath(
-            config, "category_sequences.rds", 'intermediate'))
+        ) 
+    
+    saveIntermediateFile(sequences_df, config, "category_sequences")
 }
 
 
@@ -371,23 +290,23 @@ convertToMinutes <- function(hour, minute, max_time = 1740) {
 
 group_vars <- function(trajet = FALSE, flows = FALSE) {
   vars <- c('pcode')
-  vars <- if (flows) c(vars, 'D3', 'D7') else c(vars, 'D7')
+  vars <- if (flows) c(vars, 'origin', 'destination') else c(vars, 'destination')
   vars <- c(vars, 'start', 'end', 'dura')
-  vars <- if (trajet) c(vars, 'D1') else vars
+  vars <- if (trajet) c(vars, 'trip_nb') else vars
 }
 
 select_vars <- function(trajet = FALSE, flows = FALSE){
   vars <- c('pcode')
-  vars <- if (flows) c(vars, 'D3', 'D7', 'D1') else c(vars, 'D7')
-  vars <- c(vars, 'start', 'end', 'coem')
+  vars <- if (flows) c(vars, 'origin', 'destination', 'trip_nb') else c(vars, 'destination')
+  vars <- c(vars, 'start', 'end', 'household_weight')
   # vars <- if (args$class) c(vars, 'class') else vars
   if (trajet) c(vars, 'transport_mode', 'activity') else c(vars, 'activity')
 }
 
 distinct_vars <- function(flows = FALSE){
   vars <- c('pcode')
-  vars <- if (flows) c(vars, 'D3', 'D7') else c(vars, 'D7')
-  c(vars, 'D1', 'transport_mode', 'activity', 'start', 'end', 'dura')
+  vars <- if (flows) c(vars, 'origin', 'destination') else c(vars, 'destination')
+  c(vars, 'trip_nb', 'transport_mode', 'activity', 'start', 'end', 'dura')
 }
 
 toSpatialPartition <- function(x, target, space_ref) {

@@ -5,7 +5,7 @@
 #'
 #' @param hourly_trips_df A data frame containing hourly trip records, including
 #'   person identifiers, trip information, origin and destination sectors,
-#'   survey weights (`coem`), activities and transport modes.
+#'   survey weights, activities and transport modes.
 #'
 #' @return A data frame combining all flow results. Each row represents a
 #'   temporal aggregation and, when applicable, a category. Flow matrices are
@@ -73,7 +73,7 @@ calculateFlowIndicators <- function(hourly_trips_df) {
 #'   multi-category records.
 addMultiCategoryRecords <- function(data, category_col, multi_value) {
 
-    trip_keys <- c("pcode", "trip_number", "start", "end")
+    trip_keys <- c("pcode", "trip_nb", "start", "end")
 
     multi_trips <- data %>%
         group_by(across(all_of(trip_keys))) %>%
@@ -88,7 +88,7 @@ addMultiCategoryRecords <- function(data, category_col, multi_value) {
         semi_join(multi_trips, by = trip_keys) %>%
         distinct(
             across(all_of(c(
-                trip_keys, "coem", "origin_sector", "destination_sector"
+                trip_keys, "household_weight", "origin", "destination"
             )))
         ) %>%
         mutate(!!category_col := multi_value)
@@ -103,7 +103,7 @@ addMultiCategoryRecords <- function(data, category_col, multi_value) {
 #' across the entire day.
 #'
 #' @param data A data frame containing hourly trip records, including origin
-#'   and destination sectors, survey weights (`coem`), and temporal information.
+#'   and destination sectors, survey weights, and temporal information.
 #' @param category_col Optional name of the column used to group flows by
 #'   category. Defaults to `NULL`, meaning that flows are not split by category.
 #' @param aggregate_time Logical. If `TRUE`, aggregates flows across all
@@ -118,7 +118,7 @@ aggregateODFlows <- function(
     aggregate_time = FALSE
 ) {
 
-    group_cols <- c("origin_sector", "destination_sector")
+    group_cols <- c("origin", "destination")
 
     if (!aggregate_time) {
         group_cols <- c(group_cols, "start", "end")
@@ -131,7 +131,7 @@ aggregateODFlows <- function(
     data %>%
         group_by(across(all_of(group_cols))) %>%
         summarise(
-            flow = sum(coem, na.rm = TRUE),
+            flow = sum(household_weight, na.rm = TRUE),
             .groups = "drop"
         )
 }
@@ -144,15 +144,15 @@ aggregateODFlows <- function(
 #' origin-destination pairs are assigned a value of zero.
 #'
 #' @param od_flows_df A data frame containing aggregated origin-destination
-#'   flows, with `origin_sector`, `destination_sector`, and `flow` columns.
+#'   flows, with `origin`, `destination`, and `flow` columns.
 #'
 #' @return A square numeric matrix representing the origin-destination flows.
 createFlowMatrix <- function(od_flows_df) {
 
     matrix_data <- od_flows_df %>%
         transmute(
-            origin = as.character(origin_sector),
-            destination = as.character(destination_sector),
+            origin = as.character(origin),
+            destination = as.character(destination),
             flow = as.numeric(flow)
         ) %>%
         group_by(origin, destination) %>%
@@ -187,7 +187,7 @@ createFlowMatrix <- function(od_flows_df) {
 #' each hourly interval or aggregated across the entire day.
 #'
 #' @param hourly_trips_df A data frame containing hourly trip records, including
-#'   origin and destination sectors and survey weights (`coem`).
+#'   origin and destination sectors and survey weights.
 #' @param aggregate_time Logical. If `TRUE`, calculates one matrix aggregating
 #'   all time intervals. If `FALSE`, calculates one matrix per hourly interval.
 #'
@@ -249,7 +249,7 @@ calculateGeneralFlows <- function(
 #' aggregated across the entire day.
 #'
 #' @param hourly_trips_df A data frame containing hourly trip records, including
-#'   origin and destination sectors, survey weights (`coem`), and category
+#'   origin and destination sectors, survey weights, and category
 #'   information.
 #' @param category_col The name of the column used to group flows by category
 #'   (e.g. `"activity"` or `"transport_mode"`).

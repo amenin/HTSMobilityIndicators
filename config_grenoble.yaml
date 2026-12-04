@@ -35,39 +35,39 @@ reference_files:
   space: "data/config/grenoble/space_ref.csv"
   socio_demographics: "data/config/grenoble/semantic_ref.csv"
   activities: "data/config/grenoble/activity_ref.csv"
-  modes: "data/config/grenoble/modes_ref.csv"
+  transport_modes: "data/config/grenoble/modes_ref.csv"
 
 # Variable mapping - maps SPSS column names to internal reference names
 # Format: internal_reference_name: spss_column_name
 variables_mapping:
-  pulling: TIRA  # Same for all file types
+  pulling_zone: TIRA  # Same for all file types
   
   # Identifier columns
-  trips_id: DP2
-  households_id: MP3
-  persons_id: PP2
+  trip_id: DP2
+  household_id: MP3
+  person_id: PP2
   
   # Common sampling columns
   sample: ECH
   person: P0
   
   # Trip-related columns
-  disp_nb: D1
+  trip_nb: D1
   origin: D3
   destination: D7
   depart_hour: D4A
   depart_min: D4B
   arrival_hour: D8A
   arrival_min: D8B
-  depart_motif: D2
-  arrival_motif: D5
+  depart_purpose: D2
+  arrival_purpose: D5
   
   # Leg/mode columns
-  trip_nb: T1
-  mode: T3
+  leg_nb: T1
+  transport_mode: T3
   
   # Household columns
-  coem: COEm
+  household_weight: COEm
   
   # Person columns
   moving_state: P25
@@ -96,10 +96,10 @@ variables_mapping:
 
 # Territorial partitions to process
 shapefile_paths:
-  - "map/grenoble/OD_sectors.shp"
-  - "map/grenoble/DTIR_sectors.shp"
-  - "map/grenoble/D30_sectors.shp"
-  - "map/grenoble/D10_sectors.shp"
+  - "data/map/grenoble/OD_sectors.shp"
+  - "data/map/grenoble/DTIR_sectors.shp"
+  - "data/map/grenoble/D30_sectors.shp"
+  - "data/map/grenoble/D10_sectors.shp"
 
 spatial_partitions: 
   - "D10"

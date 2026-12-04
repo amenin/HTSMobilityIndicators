@@ -99,10 +99,10 @@ calculatePresenceIndicators <- function(
 #' @param population_df Data frame containing the estimated population of each
 #'   spatial sector. Must include `sector` and `population` columns.
 #' @param hourly_trips_df Data frame containing hourly trip records for movers.
-#'   Must include `pcode`, `coem`, `destination_sector`, `start` and `end`.
+#'   Must include `pcode`, `coem`, `destination`, `start` and `end`.
 #'
 #' @return A data frame containing the spatial sector identifier
-#'   (`destination_sector`) and its attractiveness value.
+#'   (`destination`) and its attractiveness value.
 #'
 #' @seealso [countVisitorsBySector()]
 calculateAttractiveness <- function(
@@ -116,7 +116,7 @@ calculateAttractiveness <- function(
     visitors_df <- getMobilityCounts(
         hourly_trips_df,
         counting_unit = "movers",
-        group_vars = "destination_sector"
+        group_vars = "destination"
     )
 
     # Count each mover only once across the whole region
@@ -128,12 +128,12 @@ calculateAttractiveness <- function(
         pull(count)
 
     visitors_df %>%
-        left_join(population_df, by = c('destination_sector'='sector')) %>%
+        left_join(population_df, by = c('destination'='sector')) %>%
         mutate(
             attractiveness = (count / population) *
                 (total_res / total_visitors)
         ) %>%
-        select(destination_sector, attractiveness)
+        select(destination, attractiveness)
 
 }
 
@@ -164,7 +164,7 @@ calculateAttractiveness <- function(
 #' @param population_df Data frame containing the estimated population of each
 #'   spatial sector. Must include `sector` and `population` columns.
 #' @param hourly_activities_df Data frame containing hourly activity records.
-#'   Must include `pcode`, `coem`, `destination_sector`, `start` and `end`.
+#'   Must include `pcode`, `coem`, `destination`, `start` and `end`.
 #' @param aggregate_time Logical. If `TRUE`, aggregates presence over the
 #'   whole day for each sector. Otherwise, calculates the indicator for each
 #'   hourly interval.
@@ -192,7 +192,7 @@ calculateFluctuation <- function(
     visitors_df %>% 
         left_join(
             population_df,
-            by = c("destination_sector" = "sector")
+            by = c("destination" = "sector")
         ) %>%
         conditionalTemporalGroupBy(aggregate_time) %>%
         summarise(
@@ -220,7 +220,7 @@ calculateFluctuation <- function(
 #' @param sectors_surface_df Data frame containing the surface area of each
 #'   spatial sector. Must include `code` and `sqkm` columns.
 #' @param hourly_activities_df Data frame containing hourly activity records.
-#'   Must include `pcode`, `coem`, `destination_sector`, `start` and `end`.
+#'   Must include `pcode`, `coem`, `destination`, `start` and `end`.
 #' @param aggregate_time Logical. If `TRUE`, aggregates presence over the
 #'   whole day for each sector. Otherwise, calculates the indicator for each
 #'   hourly interval.
@@ -246,7 +246,7 @@ calculateDensity <- function(
     )
 
     visitors_df %>%
-        left_join(sectors_surface_df, by=c("destination_sector"="code")) %>%
+        left_join(sectors_surface_df, by=c("destination"="code")) %>%
         conditionalTemporalGroupBy(aggregate_time) %>%
         summarise(
             density = as.numeric(sum(count) / sqkm),
@@ -267,7 +267,7 @@ calculateDensity <- function(
 #' home throughout the day.
 #'
 #' @param hourly_activities_df Data frame containing hourly activity records.
-#'   Must include `pcode`, `coem`, `destination_sector`, `start` and `end`.
+#'   Must include `pcode`, `coem`, `destination`, `start` and `end`.
 #' @param aggregate_time Logical. If `TRUE`, aggregates presence over the
 #'   whole day. Otherwise, retains hourly intervals.
 #' @param aggregate_space Logical. If `TRUE`, aggregates presence across all
@@ -339,7 +339,7 @@ calculateGeneralPresence <- function(
 #' describe movements between locations.
 #'
 #' @param reference_df Data frame containing hourly activity or trip records.
-#'   Must include `pcode`, `coem`, `destination_sector`, `start`, `end` and
+#'   Must include `pcode`, `coem`, `destination`, `start`, `end` and
 #'   the specified category column.
 #' @param category_col Character string specifying the column containing
 #'   the activity or transport-mode categories.
@@ -430,8 +430,8 @@ calculatePresenceByCategory <- function(
 #' @keywords internal
 conditionalTemporalGroupBy <- function(data, aggregate_time) {
     if (aggregate_time)
-        data %>% group_by(destination_sector)
-    else data %>% group_by(destination_sector, start, end)
+        data %>% group_by(destination)
+    else data %>% group_by(destination, start, end)
 }
 
 #' Group presence data by spatial and temporal dimensions
@@ -461,13 +461,13 @@ conditionalSpatioTemporalGroupBy <- function(data,
     aggregate_time = FALSE, aggregate_space = FALSE
 ) {
     if (aggregate_time & !aggregate_space) {
-        return(data %>% group_by(destination_sector))
+        return(data %>% group_by(destination))
 
     } else if (aggregate_space & !aggregate_time) {
         return(data %>% group_by(start, end))
 
     } else if (!aggregate_space & !aggregate_time) {
-        return(data %>% group_by(destination_sector, start, end))
+        return(data %>% group_by(destination, start, end))
     }
 
     # Both space and time are aggregated
@@ -496,7 +496,7 @@ conditionalSpatioTemporalGroupBy <- function(data,
 checkTemporalCompleteness <- function(
     data,
     category_col = NULL,
-    sector_col = "destination_sector",
+    sector_col = "destination",
     expected_hours = 4:28
 ) {
     group_cols <- c(sector_col, category_col)
@@ -540,7 +540,7 @@ completeHourlyData <- function(
     data,
     value_col,
     category_col = NULL,
-    sector_col = "destination_sector",
+    sector_col = "destination",
     expected_hours = 4:28
 ) {
     group_cols <- c(sector_col, category_col)

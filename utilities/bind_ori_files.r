@@ -8,6 +8,12 @@ args <- parser$parse_args()
 
 loadPackages(c('foreign', 'haven', 'tidyverse'))
 
+factorToNumeric <- function(x) (as.numeric(as.character(x)))
+
+getFilePath <- function(file_path, file_name){
+  paste0(file_path, args$area, '/', file_name)
+}
+
 # args$area <- 'lyon'
 # args$files <- c('original/lyon_2015_ori_faf_depl.sav', 'original/lyon_2015_ori_tel_depl.sav')
 # args$filename <- 'deplacement.csv'

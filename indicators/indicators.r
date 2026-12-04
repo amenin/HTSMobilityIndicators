@@ -1,5 +1,6 @@
 #!/usr/bin/env Rscript
 
+source("file_io.r")
 source('utils.r')
 source("config.r")
 
@@ -7,7 +8,6 @@ parser <- setParser('Script to Calculate Mobility indicators')
 
 parser$add_argument('-indicator', type = 'character', nargs = '*', default = 'presence', help = 'specifies the view to which compute the indicators', choices = c('presence', 'mobility', 'flows'))
 parser$add_argument('-partitions', type = "character", nargs = '*', default = c('DTIR', 'D30', 'D10'), help='available territory partitions')
-parser$add_argument('-class', action='store_true', help = 'whether to calculate the indicators per class or not')
 
 loadPackages(c('plyr', 'tidyverse', 'flows', 'jsonlite'))
 
@@ -17,20 +17,10 @@ source("indicators/flows.r")
 source("indicators/mobility.r")
 source("indicators/activity_sequences.r")
 
-# TODO: revise this, these files should be created inside derivation.R
-# if (args$class){
-#   class_ref <- loadFile(getFilePath(args$rds, 'act_class_ref.rds'))
-#   pop_class <- loadFile(getFilePath(args$rds, 'pop_class.rds'))
-# }
-
 readIntermediateFiles <- function(config, partition) {
     list(
 		sectors_surface_df = getIntermediateFile(config, paste0(partition, "_sectors_surface.rds")),
         population_df = getIntermediateFile(config, paste0(partition, "_population.rds")),
-        
-		# trips_df = getIntermediateFile(config, "trips_cleaned.rds"),
-        # trips_with_home_activity_df = getIntermediateFile(config, "trips_with_home_activity.rds"),
-        # trips_with_legs_df = getIntermediateFile(config, "trips_with_legs.rds"),
 
         hourly_activity_df = getIntermediateFile(config, paste0(partition, "_hourly_activity_intervals.rds")),
         hourly_flows_df = getIntermediateFile(config, paste0(partition, "_hourly_od_flows.rds")),
@@ -67,7 +57,7 @@ run_indicators <- function(config_path) {
 
 run_sequences_classification <- function(config) {
 	sequences_df <- getIntermediateFile(config, "category_sequences.rds")
-	persons_df <- getIntermediateFile(config, "persons_weighted.rds")
+	persons_df <- getIntermediateFile(config, "persons.rds")
 
 	if (is.null(sequences_df) | is.null(persons_df)) {
 		stop("Required file missing. Check the prepare_data.r pipeline.")
@@ -84,7 +74,11 @@ run_sequences_classification <- function(config) {
 	sequences_sample <- sequences_df %>%
 		semi_join(sample_pcodes, by = "pcode")
 
-	results <- classifySequences(sequences_sample, persons_df)
+	results <- classifySequences(
+		sequences_sample, 
+		persons_df, 
+		names(config$variables_mapping$socio_demographics)
+	)
 
 	readr::write_csv(
 		results$sequences,
@@ -94,6 +88,11 @@ run_sequences_classification <- function(config) {
 	readr::write_csv(
 		results$class_profiles,
 		getOutputFilePath(config, "class_demographic_profiles.csv", "output")
+	)
+
+	readr::write_csv(
+		results$representative,
+		getOutputFilePath(config, "representative_trajectories.csv", "output")
 	)
 }
 

@@ -1,9 +1,10 @@
 source("indicators/indicators.r")
 
-# run_indicators("grenoble", "config_grenoble.yaml")
 config <- setConfig("config_grenoble.yaml")
 
-run_sequences_classification(config)
+run_indicators("config_grenoble.yaml")
+
+# run_sequences_classification(config)
 
 
 #run_flows_indicators(config)

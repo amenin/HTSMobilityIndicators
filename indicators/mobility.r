@@ -121,7 +121,7 @@ calculateMobilityRate <- function(
     # The denominator is the total daily count for each spatial unit.
     if (!aggregate_space) {
         result_df <- counts_df %>%
-            group_by(destination_sector) %>%
+            group_by(destination) %>%
             mutate(
                 daily_total = sum(count),
                 mobility_rate = ifelse(

@@ -21,15 +21,18 @@ loadPackages(c('lwgeom', 'sf', 'plyr', 'tidyverse', 'foreign', 'rlang', 'yaml'))
 # This creates the argument parser with standard options (config, area, paths, etc.)
 parser <- setParser('Prepare files for indicators (config-based version)')
 
-source("preprocessing/spatial_processing.R")
+# Load necessary files for the data processing pipeline
+source("file_io.r")
+
 source("preprocessing/cleaning.R")
+source("preprocessing/spatial_processing.R")
 source("preprocessing/dataset_derivation.R")
 
 run_processing <- function(config_path) {
 	config <- setConfig(config_path) # Load and validate config
 
 	message(paste("Processing territorial partitions:", length(config$partitions), "files"))
-	# processSpatialPartitions(config)
+	processSpatialPartitions(config)
 
 	message("Cleaning input HTS files and creating intermediate RDS serializations.")
 	cleanHTSFiles(config)
