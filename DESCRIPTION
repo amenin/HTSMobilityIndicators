@@ -1,0 +1,51 @@
+Package: HTSMobilityIndicators
+Title: Generate Mobility Indicators from Household Travel Survey Data
+Version: 0.1.0
+Authors@R: 
+    person("Aline", "Menin", , "aline.menin@example.com", role = c("aut", "cre"))
+Description: An R toolkit for processing Household Travel Survey (HTS) data and 
+    generating comprehensive mobility indicators. The system transforms raw 
+    SPSS-formatted survey data into structured mobility metrics including 
+    activity sequences, travel flows, mobility patterns, and spatial presence 
+    indicators. Designed for the France model but adaptable to other regions.
+License: Apache License 2.0
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.0
+Depends:
+    R (>= 4.3.0)
+Imports:
+    sf,
+    sp,
+    raster,
+    lwgeom,
+    dplyr,
+    plyr,
+    reshape2,
+    data.table,
+    tidyverse,
+    readxl,
+    readr,
+    foreign,
+    haven,
+    jsonlite,
+    yaml,
+    ggplot2,
+    gridExtra,
+    cartography,
+    plotly,
+    leaflet,
+    scales,
+    classInt,
+    flows,
+    chron,
+    gdata,
+    cluster,
+    TraMineR,
+    TraMineRextras,
+    PBSmapping
+Suggests:
+    knitr,
+    rmarkdown
+URL: https://github.com/amenin/HTSMobilityIndicators
+BugReports: https://github.com/amenin/HTSMobilityIndicators/issues

@@ -1,0 +1,87 @@
+url: https://amenin.github.io/HTSMobilityIndicators
+template:
+  bootstrap: 5
+  bslib:
+    primary: "#003366"
+    secondary: "#FF6600"
+
+home:
+  title: HTS Mobility Indicators
+  description: Generate mobility indicators from Household Travel Survey data
+
+navbar:
+  bg: primary
+  structure:
+    left: [home, intro, reference, articles, news]
+    right: [github]
+  components:
+    reference:
+      text: Reference
+      href: reference/
+
+reference:
+  - title: "Data Input & Configuration"
+    desc: "Functions for loading and configuring HTS data"
+    contents:
+      - starts_with("load")
+      - starts_with("setConfig")
+      - starts_with("validate")
+
+  - title: "Data Processing"
+    desc: "Functions for cleaning and preparing data"
+    contents:
+      - starts_with("prepare")
+      - starts_with("clean")
+      - starts_with("derive")
+      - starts_with("process")
+
+  - title: "Spatial Processing"
+    desc: "Functions for geographic and spatial operations"
+    contents:
+      - starts_with("spatial")
+
+  - title: "Indicator Calculation"
+    desc: "Functions for computing mobility indicators"
+    contents:
+      - starts_with("calculate")
+      - starts_with("compute")
+      - starts_with("run_")
+
+  - title: "Activity Sequences"
+    desc: "Functions for activity sequence analysis"
+    contents:
+      - starts_with("activity")
+      - starts_with("sequence")
+
+  - title: "Flows & OD Matrices"
+    desc: "Functions for origin-destination analysis"
+    contents:
+      - starts_with("flow")
+      - starts_with("od")
+
+  - title: "Mobility Metrics"
+    desc: "Functions for travel behavior analysis"
+    contents:
+      - starts_with("mobility")
+      - starts_with("trip")
+
+  - title: "Utilities"
+    desc: "Helper and utility functions"
+    contents:
+      - starts_with("parse")
+      - starts_with("bind")
+      - starts_with("merge")
+
+articles:
+  - title: "Getting Started"
+    navbar: ~
+    contents:
+      - starts_with("setup")
+
+news:
+  - releases:
+    - v0.1.0
+
+authors:
+  Aline Menin:
+    href: "https://github.com/amenin"

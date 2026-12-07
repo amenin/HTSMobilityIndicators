@@ -1,66 +1,203 @@
-# mobility_indicators
+# HTS Mobility Indicators
 
-R scripts for generating mobility indicators from HTS data (France model)
+An R-based toolkit for generating comprehensive mobility indicators from Household Travel Survey (HTS) data, designed for the France model. This project processes raw SPSS-formatted travel survey data and derives actionable mobility metrics for urban planning and transportation analysis.
 
-Necessary files:
-- personne, deplacement, menage and trajet files from the HTS
-- a file variables_ref.csv with the corresponding variable name in the above files, describing the following (next the example for grenoble):
-  - for all tables:
-    - the pulling sector (secteur de tirage - TIRA)
-    - the sample id (Numéro d'échantillon - ECH)
-    - zone fine de residence (DP2, MP3, PP2, respectively)
-  - deplacement table
-    - the person id (numéro de personne - P0)
-    - the displacement number (numéro du déplacement - D1)
-    - the depart and arrival motivations (motif à l'origine de la personne - D2, motif à la destination de la personne - D5)
-    - the origin and destination sectors (zone origine du déplacement - D3, zone destination du déplacement - D7)
-    - the depart and arrival hour and minute (heure du départ - D4A, minute du départ - D4B, heure d'arrivée - D8A, minute d'arrivée - D8B)
-  - personne table:
-    - the person id (numéro de personne - P0)
-  - menage table:
-    - the redressement coefficient (coefficient de redressement - COEm)
-  - trajet table:
-    - the trip number (numéro du trajet - T1)
-    - the mode of transport (mode utilisé - T3)
-    
-- a semantic_ref.csv that describes each possible answer to the following semantic variables:
-  - sex (P2)
-  - age (P4)
-  - occupation (P9)
-  - freedom to choose the working hours (P9c)
-  - working shift (P9d)
-  - pcs (P11)
-  - use frequency of mode of transport (P19, P20, P21, P22, P23b, P23c, P24, P24b, P24c) (verify this information in the questions sheet)
-  
-- a reference file for the activities (activity_ref.csv), resuming the existing activities into the following categories:
-  - home, work, studying, shopping, leisure, other
-  
-- a reference file for modes of transport (modes_ref.csv), resuming the existing modes into the following categories:
-  - car, walk, bike, pts (Public Transportation System), other
-  
-- the shape files for fines zones and every other desired territorial partition
-  - required columns: code, name, geometry
-  
-- a reference file for the territorial partitions
-  - required columns: OD (origin and destination codes), DTIR (codes for the pulling sectors)
-  - other columns can be included for different partitions
-  - the scripts can be feed with whatever column you find useful, but the names should be given in the partitions array
-  - however, so far, eSTIMe is only prepared to receive DTIR, D30 (a smaller partition), and D10 (an even smaller partition)
-  
-- from the HTS, 4 files are expected:
-  - deplacement.sav
-  - menage.sav
-  - personne.sav
-  - trajet.sav
-  In case the data each of these files is originally split in two, like the Lyon dataset (face à face and telephone), you can use the bind_ori_files.r script to bind them together
-  
-How to use the files:
+📚 **[View Interactive Documentation](https://amenin.github.io/HTSMobilityIndicators)** – Complete reference for all functions
 
-1. create the reference files and transform them into rds using the csv_to_rds.r script
-  - run on Rscript csv_to_rds.r -paths path_to_csv_filt output_path_to_rds_file
-2. Classify the trajectories, since the classes are later used for computing the indicators (see readme inside traminer folder for more information)
-3. Prepare the raw data for the indicators
-  - run prepare_data.r
-4. Generate the files for each indicator 
-  - run indicators.r
-  - if you don't have the trajectories classes yet: Rscript indicators.r -class FALSE
+For information on generating and updating documentation, see [docs/README.md](docs/README.md).
+
+## Overview
+
+This system transforms HTS data (trips, households, persons, and travel legs) into structured mobility indicators, including:
+
+- **Activity sequences** – patterns of activities throughout the day
+- **Flows** – origin-destination matrices and travel demand patterns
+- **Mobility metrics** – travel distance, duration, frequency, and mode choice analysis
+- **Presence indicators** – spatial and temporal activity distribution
+
+The toolkit is flexible and configuration-driven, allowing adaptation to different survey formats and geographic regions.
+
+## Project Structure
+
+```
+HTSMobilityIndicators/
+├── data/                       # Input and output directories
+│   ├── SPSS/                   # Raw survey data (SPSS format)
+│   ├── config/                 # Reference data and configuration files
+│   ├── intermediate/           # Processed RDS files
+│   └── output/                 # Final CSV/JSON outputs
+├── data_processing/            # Data preparation pipelines
+│   ├── prepare_data.r         # Data cleaning and standardization
+│   ├── cleaning.R             # Data quality checks
+│   ├── dataset_derivation.R   # Variable derivation
+│   └── spatial_processing.R   # Geographic analysis
+├── indicators/                 # Indicator calculation modules
+│   ├── mobility.r             # Travel behavior indicators
+│   ├── activity_sequences.r   # Daily activity patterns
+│   ├── flows.r                # OD matrices and travel flows
+│   ├── presence.r             # Spatial/temporal presence
+│   └── indicator_calculator_helpers.r
+├── config_grenoble.yaml        # Example configuration (Grenoble survey)
+├── launch.r                    # Main entry point
+├── install_requirements.r      # R package dependencies
+└── renv/                       # R environment management
+```
+
+## Installation & Setup
+
+### System Requirements
+
+Before running the pipeline, ensure you have:
+
+- **R 4.3+** – [Download R](https://www.r-project.org/)
+- **Build tools** (required for compiling R packages):
+  - **macOS**: Xcode Command Line Tools
+    ```bash
+    xcode-select --install
+    ```
+  - **Windows**: [Rtools 4.0+](https://cran.r-project.org/bin/windows/Rtools/)
+  - **Linux**: GCC compiler (usually pre-installed)
+    ```bash
+    sudo apt-get install build-essential  # Ubuntu/Debian
+    sudo yum install gcc gcc-c++ make     # CentOS/RHEL
+    ```
+
+### Initialize R Environment
+
+This project uses **renv** for reproducible environments. All package versions are pinned in `renv.lock` to ensure consistent results across machines and over time.
+
+**First-time setup (one command):**
+
+```bash
+Rscript install_requirements.r
+```
+
+This will:
+1. Download and install the exact R packages specified in `renv.lock`
+2. Create a project-local library in `renv/library/`
+3. Take 2-10 minutes depending on internet speed (first-time only)
+
+After setup, `renv/` will be automatically activated whenever you work in this directory.
+
+> **Note**: The `renv/` folder is not tracked in git; it's rebuilt on each machine. Only `renv.lock` is committed.
+
+### Quick Start
+
+**After completing the setup above:**
+
+1. **Prepare your configuration** (see [Configuration](#configuration) section)
+2. **Prepare reference data files** (see [Quick Start: Reference Data Files](#3-reference-data-files))
+3. **Run the pipeline**:
+   ```bash
+   Rscript launch.r -config your_config.yaml
+   ```
+
+For detailed package information, see [DEPENDENCIES.md](DEPENDENCIES.md).
+
+---
+
+## Quick Start
+
+### 1. Prerequisites
+
+- R 4.3+ with build tools (see [Installation & Setup](#installation--setup) above)
+- SPSS/SAV data files from HTS survey
+- Configuration file and reference data files
+
+### 2. Data Setup
+
+Create a YAML configuration file (see `config_grenoble.yaml` as example) specifying:
+- **Paths** – locations of input data, shapefiles, and output directories
+- **Input files** – trips, households, persons, and legs SPSS files
+- **Reference files** – semantic mappings, activity categories, transport modes, spatial zones
+- **Variable mapping** – column name mappings from raw data to standard schema
+
+### 3. Reference Data Files
+
+Prepare the following CSV files:
+
+- **`space_ref.csv`** – Geographic zone definitions with geometry
+- **`semantic_ref.csv`** – Value mappings for demographic variables (age, occupation, etc.)
+- **`activity_ref.csv`** – Activity classification (home, work, shopping, leisure, studying, other)
+- **`modes_ref.csv`** – Transport mode classification (car, walk, bike, public transit, other)
+
+### 4. Run the Pipeline
+
+```bash
+Rscript launch.r -config config_grenoble.yaml
+```
+
+This two-step process runs:
+1. **Data Processing** – Cleans, standardizes, and derives variables from raw HTS
+2. **Indicator Calculation** – Computes mobility metrics based on processed data
+
+> **Note**: All package versions are pinned in `renv.lock` for reproducibility. See [DEPENDENCIES.md](DEPENDENCIES.md) for more details.
+
+## Indicator Modules
+
+### Mobility (`mobility.r`)
+
+Travel behavior analysis including trip counts, distances, durations, and mode choice patterns.
+
+### Activity Sequences (`activity_sequences.r`)
+
+Classifies and analyzes daily activity sequences (requires TraMineR classification). Tracks activity patterns and identifies behavioral groups.
+
+### Flows (`flows.r`)
+
+Generates origin-destination matrices and flow statistics. Analyzes trip distribution across geographic zones and time periods.
+
+### Presence (`presence.r`)
+
+Spatial and temporal presence indicators showing where populations spend time and activity duration by location.
+
+## Configuration
+
+The YAML configuration file defines:
+
+- **Dataset metadata** – survey name, geographic area, description
+- **Paths** – directories for input, intermediate, output, shapes, traminer data
+- **Input files** – full paths to SPSS survey files (trips, households, persons, legs)
+- **Reference files** – paths to semantic and spatial reference data
+- **Variable mapping** – SPSS column names → standard variable names
+
+See `config_grenoble.yaml` for a detailed example.
+
+## Data Format
+
+### Input (SPSS files)
+
+- **trips** (deplacement.sav) – Individual trips with origin, destination, purpose, time
+- **households** (menage.sav) – Household-level data and weighting coefficients
+- **persons** (personne.sav) – Individual demographics and attributes
+- **legs** (trajet.sav) – Trip legs with transport mode details
+
+### Output (CSV/RDS)
+
+Indicator files are generated in the output directory with aggregated metrics ready for analysis and visualization.
+
+## Advanced Usage
+
+### Adapting to New Surveys
+
+1. Update variable mappings in configuration to match your survey's column names
+2. Modify reference files for your geographic region and activity/mode categories
+3. Adjust spatial processing for different zone hierarchies
+
+## Requirements
+
+- **R 4.3+**
+- **Key packages**: tidyverse, sf, yaml, haven (SPSS reading), TraMineR (trajectory analysis), and others
+- See `install_requirements.r` for full dependency list
+
+## License
+
+Apache License 2.0 – See [LICENSE](LICENSE) file for details.
+
+## Contributing
+
+Contributions welcome! Please ensure:
+
+- Code follows existing R style conventions
+- Configuration changes include example YAML updates
+- New indicators include comprehensive documentation

@@ -36,10 +36,17 @@ vignettes/*.pdf
 *.knit.md
 
 # Images created from traminer scripts
-traminer/plots/
-plots/
 data/
-map/
 
 
-deprecated/
+# R environment
+renv/
+# Track renv.lock for reproducibility - it pins all package versions
+# renv.lock should be committed to version control
+
+# Generated documentation
+# man/ and NAMESPACE are generated from roxygen2 comments - track in git
+# docs/index.html and other generated files are built by pkgdown - ignore them
+# but track docs/README.md (documentation guide)
+docs/*
+!docs/README.md
