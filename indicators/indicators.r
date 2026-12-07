@@ -1,14 +1,5 @@
 #!/usr/bin/env Rscript
 
-source("file_io.r")
-source('utils.r')
-source("config.r")
-
-parser <- setParser('Script to Calculate Mobility indicators')
-
-parser$add_argument('-indicator', type = 'character', nargs = '*', default = 'presence', help = 'specifies the view to which compute the indicators', choices = c('presence', 'mobility', 'flows'))
-parser$add_argument('-partitions', type = "character", nargs = '*', default = c('DTIR', 'D30', 'D10'), help='available territory partitions')
-
 loadPackages(c('plyr', 'tidyverse', 'flows', 'jsonlite'))
 
 # Modules of indicators calculations
@@ -41,8 +32,7 @@ readReferenceFiles <- function(config) {
     )
 }
 
-run_indicators <- function(config_path) {
-  	config <- setConfig(config_path) # Load and validate config
+run_indicators <- function(config) {
 	
 	message(paste('Calculating indicators for', config$dataset$name))
 
@@ -163,14 +153,3 @@ run_mobility_indicators <- function(config) {
 	readr::write_csv(mobility_df, output_file)
 }
 
-
-# Main execution
-main <- function() {
-  args <- parser$parse_args()
-  run_processing(args$area, args$config)
-}
-
-# Run only when explicitly executed as a script
-if (sys.nframe() == 0) {
-  main()
-}

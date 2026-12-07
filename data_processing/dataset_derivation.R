@@ -1,21 +1,14 @@
 
-#' Estimate population by spatial sector
+#' Estimate population by spatial partition
 #'
-#' Estimates the total population represented by the HTS survey for each
-#' spatial sector (`TIRA`), using the survey expansion coefficient (`coem`).
-#' The population is broken down into movers (people who made at least one
-#' trip during the survey day) and non-movers (people who made no trips).
-#'
-#' Missing movement-status values are treated as non-movers. Records with
-#' other status codes are excluded.
-#'
-#' If an activity-class reference file is available, also estimates
-#' the population by person class.
+#' Estimates the survey-represented population for each spatial sector,
+#' using household expansion weights. Population estimates are separated
+#' into movers and stationary persons.
 #'
 #' @param config Project configuration loaded from a YAML file.
 #'
-#' @return Saves `population.rds` in the intermediate data directory.
-
+#' @return Saves one population dataset per configured spatial partition
+#'   in the intermediate data directory.
 estimatePopulationBySpatialPartition <- function(config) {
     persons_df <- getIntermediateFile(config, "persons.rds")
 
@@ -45,24 +38,9 @@ estimatePopulationBySpatialPartition <- function(config) {
 
 #' Add initial home-activity records
 #'
-#' HTS trip records start with the first departure of the day and do not
-#' explicitly represent the activity at home before that departure.
-#' This function inserts an initial record representing that home activity.
-#'
-#' The operation:
-#' \itemize{
-#'   \item Rounds departure and arrival minutes to the nearest 5-minute interval.
-#'   \item Inserts an empty record before the first trip of each person.
-#'   \item Populates household and person identifiers from the first trip.
-#'   \item Sets the activity code (`D5`) from the purpose at the next location (`D2`).
-#'   \item Sets the location (`D7`) from the origin of the first trip (`D3`).
-#'   \item Sets the activity end time from the first departure time (`D4A`, `D4B`),
-#'         using 04:00 as the initial time.
-#' }
-#'
-#' The resulting dataset contains the original trip records plus one initial
-#' home-activity record per person. It is used for activity and presence
-#' indicator calculations.
+#' Inserts an initial activity record for each person, representing
+#' their presence at home before the first recorded trip. The record
+#' starts at 04:00 and ends at the first trip's departure time.
 #'
 #' @param config Project configuration loaded from a YAML file.
 #'
@@ -70,7 +48,6 @@ estimatePopulationBySpatialPartition <- function(config) {
 #'   data directory. Does not return a data frame.
 #'
 #' @seealso [expandActivitiesToHourlyIntervals()]
-#' @export
 addInitialHomeActivities <- function(config) {
     trips_df <- getIntermediateFile(config, "trips.rds")
 
@@ -106,22 +83,20 @@ addInitialHomeActivities <- function(config) {
     saveIntermediateFile(trips_expanded, config, "trips_with_home_activity")
 }
 
-#' Expand activity intervals into hourly intervals
+#' Expand activities into hourly intervals
 #'
-#' Splits each activity or stay interval into one row per hour,
-#' using the arrival hour (D8A) of the current trip and the departure
-#' hour (D4A) of the next trip to determine the interval boundaries.
+#' Splits activity intervals into hourly records based on the departure
+#' hour of the current trip and the arrival hour of the next trip.
+#' Uses hour 29 as the end boundary for the last activity of the day.
 #'
-#' For the last activity of the day, hour 29 is used as the end
-#' boundary. Each generated row represents one hour spent at the
-#' associated location, retaining the person, activity, spatial
-#' information, and expansion weight.
+#' Maps activity destinations to each configured spatial partition.
 #'
 #' @param config Project configuration loaded from a YAML file.
-#' 
-#' @return Saves `hourly_activity_intervals.rds` in the intermediate
-#'   data directory. Does not return a data frame.
-
+#'
+#' @return Saves one hourly activity dataset per configured spatial
+#'   partition in the intermediate data directory.
+#'
+#' @seealso [addInitialHomeActivities()]
 expandActivitiesToHourlyIntervals <- function(config){
 
     trips_expanded_df <- getIntermediateFile(config, "trips_with_home_activity.rds")
@@ -157,32 +132,21 @@ expandActivitiesToHourlyIntervals <- function(config){
     }
 }
 
-#' Expand trips into hourly intervals
+#' Prepare trips as hourly intervals
 #'
-#' Splits each trip into hourly intervals based on its departure and arrival
-#' hours (`D4A` and `D8A`). Each resulting row represents one hour of a trip.
-#'
-#' The expanded records retain the person identifier, temporal boundaries,
-#' expansion weight, activity code, transport mode code, and spatial
-#' information.
-#'
-#' When `flows` is `TRUE`, origin and destination sectors are retained
-#' instead of a single destination sector, allowing the resulting data
-#' to be used for hourly origin-destination flow calculations.
-#'
-#' The resulting dataset is saved in the intermediate data directory.
+#' Assigns trips to hourly intervals based on their departure and arrival hour
+#' and maps their destinations to each configured spatial partition.
+#' When `flows` is `TRUE`, also maps and retains origin sectors
+#' to support origin-destination flow analysis.
 #'
 #' @param config Project configuration loaded from a YAML file.
 #' @param flows Logical. If `TRUE`, preserves origin and destination
-#'   sectors and the trip identifier for flow calculations.
+#'   sectors and trip identifiers for OD flow calculations.
 #'   Defaults to `FALSE`.
 #'
-#' @return Saves one of the following files in the intermediate data directory:
-#'   \itemize{
-#'     \item `hourly_trip_intervals.rds` when `flows = FALSE`.
-#'     \item `hourly_od_flows.rds` when `flows = TRUE`.
-#'   }
-#'   The function does not return a data frame.
+#' @return Saves one dataset per configured spatial partition:
+#'   `hourly_trip_intervals` when `flows = FALSE`, or
+#'   `hourly_od_flows` when `flows = TRUE`.
 expandTripsToHourlyIntervals <- function(config, flows = FALSE) {
     trips_legs_df <- getIntermediateFile(config, "trips_with_legs.rds")
 
@@ -192,7 +156,7 @@ expandTripsToHourlyIntervals <- function(config, flows = FALSE) {
 
     temp_df <- trips_legs_df %>%
         group_by(pcode) %>%
-        mutate(start = depart_hour, end = depart_hour,
+        mutate(start = depart_hour, end = arrival_hour,
             dura = end - start, 
             times = ifelse(dura == 0, 1, trunc(dura)))
     
@@ -200,7 +164,6 @@ expandTripsToHourlyIntervals <- function(config, flows = FALSE) {
     temp_df <- temp_df[rep(seq_len(nrow(temp_df)), temp_df$times),]
     
     temp_df <- temp_df %>%
-        # distinct_at(distinct_vars(flows = flows), .keep_all = TRUE) %>%
         group_by_at(group_vars(trajet = TRUE, flows = flows)) %>%
         mutate(index = row_number()) %>%
         ungroup() %>%
@@ -226,6 +189,17 @@ expandTripsToHourlyIntervals <- function(config, flows = FALSE) {
     }
 }
 
+#' Derive activity sequences
+#'
+#' Converts trip records into activity sequences, representing each
+#' person's successive stays by their spatial location, activity
+#' and start and end times expressed in minutes from the beginning
+#' of the survey day.
+#'
+#' @param config Project configuration loaded from a YAML file.
+#'
+#' @return A data frame containing person identifiers, locations,
+#'   activity labels and temporal boundaries.
 deriveActivitySequences <- function(config) {
     trips_with_home_activity_df <- getIntermediateFile(config, "trips_with_home_activity.rds")
 
@@ -250,6 +224,16 @@ deriveActivitySequences <- function(config) {
 
 }
 
+#' Derive transport-mode sequences
+#'
+#' Converts trip and transport-leg records into transport-mode
+#' sequences, with start and end times expressed in minutes
+#' from the beginning of the survey day.
+#'
+#' @param config Project configuration loaded from a YAML file.
+#'
+#' @return A data frame containing person identifiers, transport
+#'   modes and temporal boundaries.
 deriveTransportModeSequences <- function(config) {
     trips_with_legs_df <- getIntermediateFile(config, "trips_with_legs.rds")
 
@@ -265,6 +249,17 @@ deriveTransportModeSequences <- function(config) {
         select(pcode, start, end, transport_mode)
 }
 
+#' Derive combined activity and transport-mode sequences
+#'
+#' Combines activity and transport-mode sequences into a unified
+#' chronological representation of each person's stays and movements.
+#' Missing activity and transport-mode values are replaced with
+#' corresponding stay and movement labels.
+#'
+#' @param config Project configuration loaded from a YAML file.
+#'
+#' @return Saves `category_sequences.rds` in the intermediate
+#'   data directory.
 deriveCategoriesSequences <- function(config) {
     activity_sequences <- deriveActivitySequences(config)
     transport_mode_sequences <- deriveTransportModeSequences(config)
@@ -284,10 +279,33 @@ deriveCategoriesSequences <- function(config) {
 # ----------------------------------------
 # Helper functions
 
+#' Convert hours and minutes to minutes
+#'
+#' Converts hour and minute values into total minutes, capped at
+#' the specified maximum time.
+#'
+#' @param hour Numeric vector of hours.
+#' @param minute Numeric vector of minutes.
+#' @param max_time Maximum allowed time in minutes. Defaults to 1740
+#'   (29:00).
+#'
+#' @return Numeric vector of times expressed in minutes.
 convertToMinutes <- function(hour, minute, max_time = 1740) {
     pmin(hour * 60 + minute, max_time)
 }
 
+#' Define grouping variables for interval processing
+#'
+#' Builds the grouping variable names used when expanding trip
+#' records into hourly intervals.
+#'
+#' @param trajet Logical. If `TRUE`, includes the trip identifier.
+#'   Defaults to `FALSE`.
+#' @param flows Logical. If `TRUE`, groups by both origin and
+#'   destination; otherwise, groups by destination only.
+#'   Defaults to `FALSE`.
+#'
+#' @return Character vector of grouping variable names.
 group_vars <- function(trajet = FALSE, flows = FALSE) {
   vars <- c('pcode')
   vars <- if (flows) c(vars, 'origin', 'destination') else c(vars, 'destination')
@@ -295,20 +313,38 @@ group_vars <- function(trajet = FALSE, flows = FALSE) {
   vars <- if (trajet) c(vars, 'trip_nb') else vars
 }
 
+#' Define variables to retain in expanded interval datasets
+#'
+#' Selects the columns to retain when preparing hourly interval
+#' datasets, depending on whether trip and OD flow information
+#' is required.
+#'
+#' @param trajet Logical. If `TRUE`, includes transport mode and
+#'   activity information. Defaults to `FALSE`.
+#' @param flows Logical. If `TRUE`, includes origin, destination
+#'   and trip identifiers. Defaults to `FALSE`.
+#'
+#' @return Character vector of column names.
 select_vars <- function(trajet = FALSE, flows = FALSE){
   vars <- c('pcode')
   vars <- if (flows) c(vars, 'origin', 'destination', 'trip_nb') else c(vars, 'destination')
   vars <- c(vars, 'start', 'end', 'household_weight')
-  # vars <- if (args$class) c(vars, 'class') else vars
   if (trajet) c(vars, 'transport_mode', 'activity') else c(vars, 'activity')
 }
 
-distinct_vars <- function(flows = FALSE){
-  vars <- c('pcode')
-  vars <- if (flows) c(vars, 'origin', 'destination') else c(vars, 'destination')
-  c(vars, 'trip_nb', 'transport_mode', 'activity', 'start', 'end', 'dura')
-}
-
+#' Map spatial codes to a target territorial partition
+#'
+#' Replaces spatial codes from the reference table's DTIR column
+#' with their corresponding codes in the requested territorial
+#' partition.
+#'
+#' @param x Vector of source spatial codes.
+#' @param target Name of the target spatial partition column
+#'   in the reference table.
+#' @param space_ref Spatial reference table containing source
+#'   and target partition codes.
+#'
+#' @return Vector of spatial codes corresponding to the target partition.
 toSpatialPartition <- function(x, target, space_ref) {
   plyr::mapvalues(
     x,
@@ -318,21 +354,21 @@ toSpatialPartition <- function(x, target, space_ref) {
   )
 }
 
-#' Main entry point for generating derived datasets
+#' Generate derived datasets for indicator calculation
 #'
-#' Runs the processing steps required to generate the derived datasets
-#' used by the indicator calculations:
+#' Runs the processing steps required to prepare derived datasets:
 #' \itemize{
-#'   \item Estimates population by spatial sector.
+#'   \item Estimates population by spatial partition.
 #'   \item Adds initial home-activity records.
 #'   \item Expands activities into hourly intervals.
-#'   \item Expands trips into hourly intervals.
-#'   \item Organize trips into sequences of stays and moves 
+#'   \item Prepares hourly trip intervals and OD flows.
+#'   \item Derives combined activity and transport-mode sequences.
 #' }
 #'
 #' @param config Project configuration loaded from a YAML file.
 #'
 #' @return Saves the derived datasets in the intermediate data directory.
+#' @export 
 prepareDerivedDatasets <- function(config) {
     estimatePopulationBySpatialPartition(config)
 

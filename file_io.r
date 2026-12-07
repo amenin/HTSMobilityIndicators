@@ -111,18 +111,25 @@ mergeHtsFiles <- function(file_paths) {
 }
 
 # Save dataset as rds or csv as intermediate files
-saveIntermediateFile <- function(data, config, filename) {
-  message("Saving ", filename, " data...")
+saveIntermediateFile <- function(
+    data, 
+    config, 
+    filename, 
+    csv = FALSE
+) {
+    message("Saving ", filename, " data...")
 
-  saveRDS(
-    data,
-    getOutputFilePath(config, paste0(filename, ".rds"), "intermediate")
-  )
+    saveRDS(
+        data,
+        getOutputFilePath(config, paste0(filename, ".rds"), "intermediate")
+    )
 
-  readr::write_csv(
-    data,
-    getOutputFilePath(config, paste0(filename, ".csv"), "intermediate")
-  )
+    if (csv) {
+        readr::write_csv(
+            data,
+            getOutputFilePath(config, paste0(filename, ".csv"), "intermediate")
+        )
+    }
 }
 
 readFile <- function(file_path) {
