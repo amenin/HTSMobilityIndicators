@@ -41,3 +41,5 @@ plots/
 data/
 map/
 doc/
+
+renv/
