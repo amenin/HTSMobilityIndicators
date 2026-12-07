@@ -1,203 +1,160 @@
 # HTS Mobility Indicators
 
-An R-based toolkit for generating comprehensive mobility indicators from Household Travel Survey (HTS) data, designed for the France model. This project processes raw SPSS-formatted travel survey data and derives actionable mobility metrics for urban planning and transportation analysis.
+An R package for processing Household Travel Survey (HTS) data and generating mobility indicators for spatial and temporal analysis.
 
-📚 **[View Interactive Documentation](https://amenin.github.io/HTSMobilityIndicators)** – Complete reference for all functions
-
-For information on generating and updating documentation, see [docs/README.md](docs/README.md).
+**[Interactive documentation](https://amenin.github.io/HTSMobilityIndicators/)** · **[Source code](https://github.com/amenin/HTSMobilityIndicators)**
 
 ## Overview
 
-This system transforms HTS data (trips, households, persons, and travel legs) into structured mobility indicators, including:
+HTS Mobility Indicators transforms household travel survey data into structured datasets and mobility indicators. The pipeline covers:
 
-- **Activity sequences** – patterns of activities throughout the day
-- **Flows** – origin-destination matrices and travel demand patterns
-- **Mobility metrics** – travel distance, duration, frequency, and mode choice analysis
-- **Presence indicators** – spatial and temporal activity distribution
+- **Data preparation:** cleaning, standardization, and derivation of survey variables.
+- **Spatial processing:** preparation of spatial partitions and associated geographic information.
+- **Presence indicators:** analysis of population presence and activity distribution across space and time.
+- **Flow indicators:** origin-destination flows and related mobility patterns.
+- **Mobility indicators:** analysis of travel behavior.
+- **Activity sequences:** classification and analysis of daily activity patterns.
 
-The toolkit is flexible and configuration-driven, allowing adaptation to different survey formats and geographic regions.
+The pipeline is configuration-driven, allowing it to be adapted to different surveys and geographic contexts.
 
-## Project Structure
+## Repository structure
 
-```
+```text
 HTSMobilityIndicators/
-├── data/                       # Input and output directories
-│   ├── SPSS/                   # Raw survey data (SPSS format)
-│   ├── config/                 # Reference data and configuration files
-│   ├── intermediate/           # Processed RDS files
-│   └── output/                 # Final CSV/JSON outputs
-├── data_processing/            # Data preparation pipelines
-│   ├── prepare_data.r         # Data cleaning and standardization
-│   ├── cleaning.R             # Data quality checks
-│   ├── dataset_derivation.R   # Variable derivation
-│   └── spatial_processing.R   # Geographic analysis
-├── indicators/                 # Indicator calculation modules
-│   ├── mobility.r             # Travel behavior indicators
-│   ├── activity_sequences.r   # Daily activity patterns
-│   ├── flows.r                # OD matrices and travel flows
-│   ├── presence.r             # Spatial/temporal presence
-│   └── indicator_calculator_helpers.r
-├── config_grenoble.yaml        # Example configuration (Grenoble survey)
-├── launch.r                    # Main entry point
-├── install_requirements.r      # R package dependencies
-└── renv/                       # R environment management
+├── R/                       # Package source code
+├── man/                     # Generated function documentation
+├── scripts/                 # Executable scripts
+│   └── run_pipeline.R       # Pipeline command-line entry point
+├── config/                  # Example YAML configurations
+│   └── config_grenoble.yaml
+├── data/                    # Local input, intermediate and output data
+├── utilities/                # Standalone data preparation helpers
+├── docs/                    # Generated pkgdown website
+├── renv/                    # Project-local R environment
+├── .github/workflows/       # GitHub Actions workflows
+├── DESCRIPTION              # Package metadata and dependencies
+├── NAMESPACE                # Generated namespace
+├── _pkgdown.yml             # Website configuration
+├── renv.lock                # Dependency lockfile
+├── install_requirements.r   # Environment setup
+├── generate_docs.r          # Documentation generation helper
+├── DEPENDENCIES.md          # Dependency information
+├── LICENSE
+└── README.md
 ```
 
-## Installation & Setup
+The `data/` directory is intended for local survey data and generated files; its contents are not distributed with the repository. The scripts in `utilities/` are standalone helpers and are not part of the package pipeline.
 
-### System Requirements
+## Installation and setup
 
-Before running the pipeline, ensure you have:
+### Requirements
 
-- **R 4.3+** – [Download R](https://www.r-project.org/)
-- **Build tools** (required for compiling R packages):
-  - **macOS**: Xcode Command Line Tools
-    ```bash
-    xcode-select --install
-    ```
-  - **Windows**: [Rtools 4.0+](https://cran.r-project.org/bin/windows/Rtools/)
-  - **Linux**: GCC compiler (usually pre-installed)
-    ```bash
-    sudo apt-get install build-essential  # Ubuntu/Debian
-    sudo yum install gcc gcc-c++ make     # CentOS/RHEL
-    ```
+- R (version specified by the package requirements).
+- System build tools when required by package dependencies.
+- Git.
 
-### Initialize R Environment
+### Initialize the R environment
 
-This project uses **renv** for reproducible environments. All package versions are pinned in `renv.lock` to ensure consistent results across machines and over time.
+The project uses **renv** to manage package dependencies.
 
-**First-time setup (one command):**
+From the repository root, run:
 
 ```bash
 Rscript install_requirements.r
 ```
 
-This will:
-1. Download and install the exact R packages specified in `renv.lock`
-2. Create a project-local library in `renv/library/`
-3. Take 2-10 minutes depending on internet speed (first-time only)
+This initializes the project environment using `renv.lock`.
 
-After setup, `renv/` will be automatically activated whenever you work in this directory.
+See [DEPENDENCIES.md](DEPENDENCIES.md) for additional information about dependencies.
 
-> **Note**: The `renv/` folder is not tracked in git; it's rebuilt on each machine. Only `renv.lock` is committed.
+### Configure the pipeline
 
-### Quick Start
+Create or adapt a YAML configuration file based on:
 
-**After completing the setup above:**
-
-1. **Prepare your configuration** (see [Configuration](#configuration) section)
-2. **Prepare reference data files** (see [Quick Start: Reference Data Files](#3-reference-data-files))
-3. **Run the pipeline**:
-   ```bash
-   Rscript launch.r -config your_config.yaml
-   ```
-
-For detailed package information, see [DEPENDENCIES.md](DEPENDENCIES.md).
-
----
-
-## Quick Start
-
-### 1. Prerequisites
-
-- R 4.3+ with build tools (see [Installation & Setup](#installation--setup) above)
-- SPSS/SAV data files from HTS survey
-- Configuration file and reference data files
-
-### 2. Data Setup
-
-Create a YAML configuration file (see `config_grenoble.yaml` as example) specifying:
-- **Paths** – locations of input data, shapefiles, and output directories
-- **Input files** – trips, households, persons, and legs SPSS files
-- **Reference files** – semantic mappings, activity categories, transport modes, spatial zones
-- **Variable mapping** – column name mappings from raw data to standard schema
-
-### 3. Reference Data Files
-
-Prepare the following CSV files:
-
-- **`space_ref.csv`** – Geographic zone definitions with geometry
-- **`semantic_ref.csv`** – Value mappings for demographic variables (age, occupation, etc.)
-- **`activity_ref.csv`** – Activity classification (home, work, shopping, leisure, studying, other)
-- **`modes_ref.csv`** – Transport mode classification (car, walk, bike, public transit, other)
-
-### 4. Run the Pipeline
-
-```bash
-Rscript launch.r -config config_grenoble.yaml
+```text
+config/config_grenoble.yaml
 ```
 
-This two-step process runs:
-1. **Data Processing** – Cleans, standardizes, and derives variables from raw HTS
-2. **Indicator Calculation** – Computes mobility metrics based on processed data
+The configuration describes the dataset, input files, reference files, variable mappings, spatial partitions, and output paths.
 
-> **Note**: All package versions are pinned in `renv.lock` for reproducibility. See [DEPENDENCIES.md](DEPENDENCIES.md) for more details.
+Input survey data and reference files must be provided separately. The example configuration illustrates the expected structure and settings.
 
-## Indicator Modules
+### Run the pipeline
 
-### Mobility (`mobility.r`)
+The pipeline can be executed from the repository root using:
 
-Travel behavior analysis including trip counts, distances, durations, and mode choice patterns.
+```bash
+Rscript scripts/run_pipeline.R --help
+```
 
-### Activity Sequences (`activity_sequences.r`)
+Use the command-line options displayed by the script to specify the configuration file.
 
-Classifies and analyzes daily activity sequences (requires TraMineR classification). Tracks activity patterns and identifies behavioral groups.
+The main package entry point is:
 
-### Flows (`flows.r`)
+```r
+HTSMobilityIndicators::run("config/config_grenoble.yaml")
+```
 
-Generates origin-destination matrices and flow statistics. Analyzes trip distribution across geographic zones and time periods.
+The `run()` function loads and validates the configuration before executing data processing and indicator calculation.
 
-### Presence (`presence.r`)
+## Generating the documentation
 
-Spatial and temporal presence indicators showing where populations spend time and activity duration by location.
+The package documentation is generated with **roxygen2**, and the HTML website is built with **pkgdown**.
 
-## Configuration
+After modifying function documentation or adding new documented functions, run the following commands from the repository root.
 
-The YAML configuration file defines:
+### 1. Generate function documentation
 
-- **Dataset metadata** – survey name, geographic area, description
-- **Paths** – directories for input, intermediate, output, shapes, traminer data
-- **Input files** – full paths to SPSS survey files (trips, households, persons, legs)
-- **Reference files** – paths to semantic and spatial reference data
-- **Variable mapping** – SPSS column names → standard variable names
+```r
+devtools::document()
+```
 
-See `config_grenoble.yaml` for a detailed example.
+This generates the help files in `man/` and updates `NAMESPACE` based on the roxygen2 comments in `R/`.
 
-## Data Format
+Public functions should be marked with `@export`. Internal functions can be documented using `@keywords internal`.
 
-### Input (SPSS files)
+### 2. Build the HTML website
 
-- **trips** (deplacement.sav) – Individual trips with origin, destination, purpose, time
-- **households** (menage.sav) – Household-level data and weighting coefficients
-- **persons** (personne.sav) – Individual demographics and attributes
-- **legs** (trajet.sav) – Trip legs with transport mode details
+```r
+pkgdown::build_site()
+```
 
-### Output (CSV/RDS)
+This generates the complete website in `docs/`, using the configuration in `_pkgdown.yml`.
 
-Indicator files are generated in the output directory with aggregated metrics ready for analysis and visualization.
+### 3. Preview the website locally
 
-## Advanced Usage
+```r
+pkgdown::preview_site()
+```
 
-### Adapting to New Surveys
+Check the function reference, navigation, and generated pages before publishing.
 
-1. Update variable mappings in configuration to match your survey's column names
-2. Modify reference files for your geographic region and activity/mode categories
-3. Adjust spatial processing for different zone hierarchies
+### 4. Publish the documentation
 
-## Requirements
+The website is hosted through GitHub Pages:
 
-- **R 4.3+**
-- **Key packages**: tidyverse, sf, yaml, haven (SPSS reading), TraMineR (trajectory analysis), and others
-- See `install_requirements.r` for full dependency list
+[https://amenin.github.io/HTSMobilityIndicators/](https://amenin.github.io/HTSMobilityIndicators/)
+
+After committing and pushing the updated documentation, GitHub Pages or the configured GitHub Actions workflow can publish the website.
+
+**Recommended documentation workflow:**
+
+```r
+devtools::document()
+pkgdown::build_site()
+pkgdown::preview_site()
+```
 
 ## License
 
-Apache License 2.0 – See [LICENSE](LICENSE) file for details.
+This project is distributed under the Apache License 2.0. See [LICENSE](LICENSE) for details.
 
 ## Contributing
 
-Contributions welcome! Please ensure:
+Contributions are welcome. When modifying the package:
 
-- Code follows existing R style conventions
-- Configuration changes include example YAML updates
-- New indicators include comprehensive documentation
+- Keep implementation code within `R/`.
+- Document public functions using roxygen2.
+- Update the configuration example when introducing new configuration options.
+- Update dependency information when adding package dependencies.
+- Regenerate the function documentation and pkgdown website when documentation changes.

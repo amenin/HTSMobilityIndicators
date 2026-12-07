@@ -1,4 +1,6 @@
-url: https://amenin.github.io/HTSMobilityIndicators
+
+url: https://amenin.github.io/HTSMobilityIndicators/
+
 template:
   bootstrap: 5
   bslib:
@@ -12,76 +14,100 @@ home:
 navbar:
   bg: primary
   structure:
-    left: [home, intro, reference, articles, news]
+    left: [intro, reference, articles, news]
     right: [github]
-  components:
-    reference:
-      text: Reference
-      href: reference/
 
 reference:
-  - title: "Data Input & Configuration"
-    desc: "Functions for loading and configuring HTS data"
-    contents:
-      - starts_with("load")
-      - starts_with("setConfig")
-      - starts_with("validate")
+  # --------------------------------------------------
+  # Data preparation
+  # --------------------------------------------------
 
-  - title: "Data Processing"
-    desc: "Functions for cleaning and preparing data"
+  - title: "Configuration"
+    desc: "Functions for loading and validating the pipeline configuration."
     contents:
-      - starts_with("prepare")
-      - starts_with("clean")
-      - starts_with("derive")
-      - starts_with("process")
+      - loadConfig
+      - validateConfig
+
+  - title: "Data Cleaning"
+    desc: "Cleaning and standardizing Household Travel Survey data."
+    contents:
+      - cleanHTSFiles
+      - createHouseholdWeightReference
+
+  - title: "Data Derivation"
+    desc: "Deriving hourly records, activity sequences and analytical datasets."
+    contents:
+      - prepareDerivedDatasets
+      - addInitialHomeActivities
+      - expandActivitiesToHourlyIntervals
+      - expandTripsToHourlyIntervals
+      - deriveActivitySequences
+      - deriveTransportModeSequences
+      - deriveCategoriesSequences
+      - estimatePopulationBySpatialPartition
 
   - title: "Spatial Processing"
-    desc: "Functions for geographic and spatial operations"
+    desc: "Processing territorial partitions, spatial geometries and population estimates."
     contents:
-      - starts_with("spatial")
+      - processSpatialPartitions
+      - processSpatialPartition
+      - repairSpatialGeometries
+      - calculateSpatialAreas
 
-  - title: "Indicator Calculation"
-    desc: "Functions for computing mobility indicators"
+  # --------------------------------------------------
+  # Mobility indicators
+  # --------------------------------------------------
+
+  - title: "Presence Indicators"
+    desc: "Measuring the presence and distribution of people across urban space."
     contents:
-      - starts_with("calculate")
-      - starts_with("compute")
-      - starts_with("run_")
+      - calculatePresenceIndicators
+      - calculateGeneralPresence
+      - calculatePresenceByCategory
+      - calculateAttractiveness
+      - calculateFluctuation
+      - calculateDensity
+
+  - title: "Mobility Indicators"
+    desc: "Measuring mobility rates and the distribution of activities and transport modes."
+    contents:
+      - calculateMobilityIndicators
+      - calculateMobilityRate
+      - calculateAttributeShare
+
+  - title: "Origin-Destination Flows"
+    desc: "Calculating and representing origin-destination flows and flow matrices."
+    contents:
+      - calculateFlowIndicators
+      - calculateGeneralFlows
+      - calculateFlowsByCategory
+      - aggregateODFlows
+      - createFlowMatrix
 
   - title: "Activity Sequences"
-    desc: "Functions for activity sequence analysis"
+    desc: "Classifying individual activity and transport-mode sequences and describing trajectory profiles."
     contents:
-      - starts_with("activity")
-      - starts_with("sequence")
+      - classifySequences
+      - performSequenceClustering
+      - extractSequenceClasses
+      - extractRepresentativeTrajectories
+      - summariseIndividualsProfiles
 
-  - title: "Flows & OD Matrices"
-    desc: "Functions for origin-destination analysis"
+  # --------------------------------------------------
+  # Pipeline and remaining topics
+  # --------------------------------------------------
+
+  - title: "Pipeline Execution"
+    desc: "Functions orchestrating the data preparation and indicator calculation workflows."
     contents:
-      - starts_with("flow")
-      - starts_with("od")
-
-  - title: "Mobility Metrics"
-    desc: "Functions for travel behavior analysis"
-    contents:
-      - starts_with("mobility")
-      - starts_with("trip")
-
-  - title: "Utilities"
-    desc: "Helper and utility functions"
-    contents:
-      - starts_with("parse")
-      - starts_with("bind")
-      - starts_with("merge")
-
-articles:
-  - title: "Getting Started"
-    navbar: ~
-    contents:
-      - starts_with("setup")
-
-news:
-  - releases:
-    - v0.1.0
+      - run_pipeline
+      - run_processing
+      - run_indicators
+      - run_presence_indicators
+      - run_flows_indicators
+      - run_mobility_indicators
+      - run_sequences_classification
 
 authors:
   Aline Menin:
-    href: "https://github.com/amenin"
+    href: https://github.com/amenin
