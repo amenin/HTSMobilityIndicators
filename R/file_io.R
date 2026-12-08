@@ -61,9 +61,6 @@ loadHTSFiles <- function(config) {
 #' Multiple data frames are combined row-wise using [dplyr::bind_rows()].
 #' Columns missing from individual files are filled with `NA`.
 #'
-#' @throws Stops if no paths are provided, a file does not exist,
-#'   an SPSS file cannot be read, or the data frames cannot be merged.
-#'
 #' @seealso [loadHTSFiles()]
 #' @keywords internal
 mergeHtsFiles <- function(file_paths) {

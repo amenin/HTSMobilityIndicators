@@ -9,8 +9,8 @@ getReferenceFilePath(config, ref_type)
 \arguments{
 \item{config}{A configuration list.}
 
-\item{ref_type}{Character string identifying the reference file type,
-such as \code{space}, \code{semantic}, \code{activities}, or \code{modes}.}
+\item{ref_type}{Reference type: \code{space}, \code{socio_demographics},
+\code{activities}, or \code{transport_modes}.}
 }
 \value{
 Character string containing the path to the reference file.

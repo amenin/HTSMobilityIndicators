@@ -92,6 +92,7 @@ reference:
       - extractSequenceClasses
       - extractRepresentativeTrajectories
       - summariseIndividualsProfiles
+      - estimateClassificationTime
 
   # --------------------------------------------------
   # Pipeline and remaining topics

@@ -38,6 +38,8 @@ vignettes/*.pdf
 # Images created from traminer scripts
 data/
 
+# Auto-generated documentation files
+docs/
 
 # R environment
 renv/

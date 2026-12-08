@@ -5,6 +5,7 @@ This project uses **renv** for reproducible R environments. All package versions
 ## What is renv?
 
 **renv** is an R package manager that:
+
 - **Locks package versions** – ensures everyone gets exactly the same versions
 - **Isolates projects** – each project has its own library, no conflicts
 - **Builds locally** – compiles packages for your specific operating system
@@ -19,6 +20,7 @@ Rscript install_requirements.r
 ```
 
 This command:
+
 1. Installs the renv package (if not present)
 2. Reads `renv.lock` to see what packages and versions are needed
 3. Downloads and builds those packages for your system
@@ -41,6 +43,7 @@ The renv environment is automatically activated when you work in this directory.
 ## Key packages
 
 ### Core spatial/data
+
 - **sf** – Modern spatial data handling
 - **sp**, **raster** – Legacy spatial support
 - **lwgeom** – Geometry operations
@@ -49,20 +52,15 @@ The renv environment is automatically activated when you work in this directory.
 - **data.table** – Fast data operations
 
 ### File I/O
+
 - **haven** – Read SPSS files (via foreign)
 - **readr** – CSV/delimited files
 - **readxl** – Excel files
 - **jsonlite** – JSON I/O
 - **yaml** – YAML configuration files
 
-### Visualization
-- **ggplot2** – Static plots
-- **plotly** – Interactive plots
-- **leaflet** – Interactive maps
-- **cartography** – Thematic cartography
-- **scales** – Scale functions
-
 ### Analysis
+
 - **TraMineR**, **TraMineRextras** – Trajectory/sequence mining
 - **cluster** – Clustering algorithms
 - **chron** – Time/date handling
@@ -108,12 +106,3 @@ renv::status()
 # See all installed packages
 renv::dependencies()
 ```
-
-## Version guarantee
-
-The `renv.lock` file (5,816+ lines) documents the exact version of every package. This guarantees:
-- ✅ Reproducible results
-- ✅ No unexpected breaking changes
-- ✅ Works identically across machines
-- ✅ Works the same way in 1 year, 5 years, 10+ years
-

@@ -54,7 +54,7 @@ loadConfig <- function(config_path) {
 validateConfig <- function(config) {
   
   # Check required top-level keys
-  required_keys <- c('dataset', 'paths', 'input_files', 'reference_files', 'spatial_partitions', 'shapefile_paths')
+  required_keys <- c('dataset', 'data_path', 'input_files', 'reference_files', 'spatial_partitions', 'shapefile_paths')
   missing_keys <- setdiff(required_keys, names(config))
   if (length(missing_keys) > 0) {
     stop(paste("Missing configuration sections:", paste(missing_keys, collapse=", ")))
@@ -63,13 +63,6 @@ validateConfig <- function(config) {
   # Check required dataset keys
   if (!all(c('name', 'area') %in% names(config$dataset))) {
     stop("Configuration must include dataset.name and dataset.area")
-  }
-  
-  # Check required paths: input, intermediate, output, shape, traminer
-  required_paths <- c('input', 'intermediate', 'output', 'shape', 'traminer')
-  missing_paths <- setdiff(required_paths, names(config$paths))
-  if (length(missing_paths) > 0) {
-    stop(paste("Missing path configurations:", paste(missing_paths, collapse=", ")))
   }
   
   # Check required input files (English names)
@@ -91,8 +84,64 @@ validateConfig <- function(config) {
     stop("Missing variables_mapping configuration section")
   }
   
+  # Validate reference file schemas
+  validateReferenceFiles(config)
+
+
   print("Configuration validation passed")
   return(TRUE)
+}
+
+validateReferenceFiles <- function(config) {
+
+    for (ref_type in names(config$reference_files)) {
+
+        file_path <- getReferenceFilePath(config, ref_type)
+
+        expected_columns <- getExpectedReferenceColumns(
+            ref_type,
+            config
+        )
+
+        actual_columns <- names(
+            utils::read.csv(
+                file_path,
+                nrows = 0,
+                check.names = FALSE
+            )
+        )
+
+        missing_columns <- setdiff(expected_columns, actual_columns)
+
+        if (length(missing_columns) > 0) {
+            stop(
+                "Invalid reference file '", ref_type, "': ",
+                "missing expected columns: ",
+                paste(missing_columns, collapse = ", "),
+                ". File: ", file_path
+            )
+        }
+    }
+
+    invisible(TRUE)
+}
+
+getExpectedReferenceColumns <- function(ref_type, config = NULL) {
+
+    mapping_columns <- c("code", "value")
+
+    switch(
+        ref_type,
+        socio_demographics = c(
+            "variable",
+            "original_value",
+            "mapped_value"
+        ),
+        activities = mapping_columns,
+        transport_modes = mapping_columns,
+        space = config$spatial_partitions,
+        stop("Unknown reference type: ", ref_type)
+    )
 }
 
 #' Get the path to a reference file
@@ -101,8 +150,8 @@ validateConfig <- function(config) {
 #' the file exists.
 #'
 #' @param config A configuration list.
-#' @param ref_type Character string identifying the reference file type,
-#'   such as `space`, `semantic`, `activities`, or `modes`.
+#' @param ref_type Reference type: `space`, `socio_demographics`,
+#'   `activities`, or `transport_modes`.
 #'
 #' @return Character string containing the path to the reference file.
 #'
@@ -145,21 +194,37 @@ getReferenceFilePath <- function(config, ref_type) {
 #' The destination directory is constructed using the configured
 #' path and dataset area. Missing directories are created recursively.
 #' @keywords internal
-getOutputFilePath <- function(config, file_name, output_type = 'intermediate') {
+getOutputFilePath <- function(
+    config,
+    file_name,
+    output_type = "intermediate"
+) {
 
-  if (!output_type %in% c('intermediate', 'output', 'shape')) {
-    stop(paste("Unknown output type:", output_type))
-  }
-  
-  base_path <- config$paths[[output_type]]
-  
-  # Ensure output directory exists
-  dir_path <- paste0(base_path, config$dataset$area)
-  if (!dir.exists(dir_path)) {
-    dir.create(dir_path, recursive = TRUE, showWarnings = FALSE)
-  }
-  
-  return(paste0(dir_path, "/", file_name))
+    if (!output_type %in% c("intermediate", "output")) {
+        stop("Unknown output type: ", output_type)
+    }
+
+    base_path <- config$data_path
+
+    if (is.null(base_path) || !nzchar(base_path)) {
+        stop("Missing data_path in configuration.")
+    }
+
+    dir_path <- file.path(
+        base_path,
+        output_type,
+        config$dataset$area
+    )
+
+    if (!dir.exists(dir_path)) {
+        dir.create(
+            dir_path,
+            recursive = TRUE,
+            showWarnings = FALSE
+        )
+    }
+
+    file.path(dir_path, file_name)
 }
 
 #' Get the path to a shapefile

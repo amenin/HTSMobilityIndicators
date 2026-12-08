@@ -4,20 +4,38 @@
 \alias{run_pipeline}
 \title{Run the HTS mobility indicators pipeline}
 \usage{
-run_pipeline(config_path)
+run_pipeline(config_path, steps = NULL, sample_percentage = NULL, seed = 123)
 }
 \arguments{
 \item{config_path}{Path to the YAML configuration file.}
+
+\item{steps}{Optional character vector specifying the pipeline steps to
+execute. Available steps are \code{"clean"}, \code{"derive"},
+\code{"build_spatial_reference"}, \code{"calculate_presence"},
+\code{"calculate_mobility"}, \code{"calculate_flows"}, and
+\code{"classify_sequences"}. Defaults to \code{NULL}, which executes all steps.}
+
+\item{sample_percentage}{Optional numeric value specifying the percentage
+of individuals to sample for sequence classification. Defaults to
+\code{NULL}, which uses the full dataset.}
+
+\item{seed}{Integer used to initialize the random number generator for
+sequence sampling. Defaults to \code{123}.}
 }
 \value{
-No return value. Executes the pipeline and saves the
+No return value. Executes the selected pipeline steps and saves
 generated datasets and indicators to the configured output directories.
 }
 \description{
-Loads and validates the dataset configuration, then executes the
-data processing and indicator calculation stages.
+Loads and validates the dataset configuration, then executes the selected
+pipeline steps in their predefined order. If no steps are specified, all
+pipeline steps are executed.
+}
+\details{
+Sequence classification can optionally be performed on a sample of
+individuals. The sampling percentage and random seed are passed to the
+sequence classification step and have no effect on the other steps.
 }
 \seealso{
-\code{\link[=loadConfig]{loadConfig()}}, \code{\link[=validateConfig]{validateConfig()}},
-\code{\link[=run_processing]{run_processing()}}, \code{\link[=run_indicators]{run_indicators()}}
+\code{\link[=loadConfig]{loadConfig()}}, \code{\link[=validateConfig]{validateConfig()}}
 }

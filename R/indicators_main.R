@@ -117,12 +117,51 @@ run_indicators <- function(config) {
 #' @seealso [classifySequences()]
 #'
 #' @export
-run_sequences_classification <- function(config) {
+run_sequences_classification <- function(
+	config, 
+	sample_percentage = NULL,
+	seed = 123
+) {
 	sequences_df <- getIntermediateFile(config, "category_sequences.rds")
 	persons_df <- getIntermediateFile(config, "persons.rds")
 
 	if (is.null(sequences_df) | is.null(persons_df)) {
 		stop("Required file missing. Check the prepare_data.r pipeline.")
+	}
+
+	message("\nSequence classification")
+	message("-----------------------")
+
+	if (!is.null(sample_percentage)) {
+
+		if (sample_percentage <= 0 || sample_percentage > 100) {
+			stop("sample_percentage must be greater than 0 and at most 100.")
+		}
+
+		available_individuals <- unique(sequences_df$pcode)
+
+		sample_size <- ceiling(
+			length(available_individuals) * sample_percentage / 100
+		)
+
+		set.seed(seed)
+
+		sampled_individuals <- sample(
+			available_individuals,
+			size = sample_size
+		)
+
+		sequences_df <- sequences_df %>%
+			dplyr::filter(pcode %in% sampled_individuals)
+
+		persons_df <- persons_df %>%
+			dplyr::filter(pcode %in% sampled_individuals)
+
+		message(
+			"Sequence classification using ",
+			sample_percentage, "% of individuals (",
+			sample_size, " individuals)."
+		)
 	}
 
 	results <- classifySequences(

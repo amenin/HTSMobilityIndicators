@@ -32,54 +32,84 @@ performSequenceClustering <- function(
     sequences_df,
     sequence_column
 ) {
-    # Validate column
+
     if (!sequence_column %in% names(sequences_df)) {
         stop("Column not found: ", sequence_column)
     }
 
-    # Prepare data for TraMineR
-    seq_spell <- sequences_df %>%
-        filter(start <= end) %>%
-        transmute(
-            pcode,
-            category = .data[[sequence_column]],
-            start,
-            end
-        )
+    n_individuals <- dplyr::n_distinct(sequences_df$pcode)
 
-    # Define sequence states from unique values
+    message(
+        "\nSequence clustering: ",
+        n_individuals, " individuals, ",
+        nrow(sequences_df), " intervals."
+    )
+
+    # Prepare sequences
+    seq_spell <- timed_step(
+        "Preparing sequence intervals",
+        sequences_df %>%
+            dplyr::filter(start <= end) %>%
+            dplyr::transmute(
+                pcode,
+                category = .data[[sequence_column]],
+                start,
+                end
+            )
+    )
+
+    # Define sequence states
     seq_labels <- sort(unique(seq_spell$category))
     seq_scodes <- seq_along(seq_labels)
 
-    # Convert SPELL to STS format
-    seq_sts <- TraMineR::seqformat(
-        seq_spell,
-        from = "SPELL",
-        to = "STS",
-        id = "pcode",
-        begin = "start",
-        end = "end",
-        status = "category",
-        process = FALSE
+    # Convert SPELL to STS
+    seq_sts <- timed_step(
+        "Converting SPELL sequences to STS",
+        TraMineR::seqformat(
+            seq_spell,
+            from = "SPELL",
+            to = "STS",
+            id = "pcode",
+            begin = "start",
+            end = "end",
+            status = "category",
+            process = FALSE
+        )
     )
 
-    # Create TraMineR sequences
-    seq_obj <- TraMineR::seqdef(
-        seq_sts,
-        alphabet = seq_labels,
-        states = seq_scodes,
-        labels = seq_labels,
-        xtstep = 10
+    # Create sequence object
+    seq_obj <- timed_step(
+        "Creating TraMineR sequence object",
+        TraMineR::seqdef(
+            seq_sts,
+            alphabet = seq_labels,
+            states = seq_scodes,
+            labels = seq_labels,
+            xtstep = 10
+        )
     )
 
-    # Calculate distance matrix
-    seq_dhd <- TraMineR::seqdist(seq_obj, method = "DHD")
+    # Calculate pairwise dissimilarities
+    estimated_matrix_gb <- 8 * n_individuals^2 / 1024^3
+
+    message(
+        "Estimated memory for a full double distance matrix: ",
+        round(estimated_matrix_gb, 2), " GB."
+    )
+
+    seq_dhd <- timed_step(
+        "Calculating DHD sequence distances",
+        TraMineR::seqdist(seq_obj, method = "DHD")
+    )
 
     # Hierarchical clustering
-    seq_agnes <- cluster::agnes(
-        as.dist(seq_dhd),
-        method = "ward",
-        keep.diss = FALSE
+    seq_agnes <- timed_step(
+        "Performing hierarchical clustering (Ward)",
+        cluster::agnes(
+            as.dist(seq_dhd),
+            method = "ward",
+            keep.diss = FALSE
+        )
     )
 
     return(list(
@@ -273,14 +303,15 @@ extractRepresentativeTrajectories <- function(
         message("Finding representatives using criterion: ", criterion)
 
         rep_list <- TraMineRextras::seqrep.grp(
-            sequences,
-            diss = dhd,
-            criterion = criterion,
-            ret = "rep",
-            group = class_assignments,
-            coverage = coverage,
-            pradius = pradius
-        )
+                sequences,
+                diss = dhd,
+                criterion = criterion,
+                ret = "rep",
+                group = class_assignments,
+                coverage = coverage,
+                pradius = pradius
+            )
+
 
         for (cls in names(rep_list)) {
 
@@ -293,7 +324,7 @@ extractRepresentativeTrajectories <- function(
 
                 representative <- representatives[i, , drop = FALSE]
 
-                matched_sequence <- match_df(sequences, representative)
+                matched_sequence <- suppressMessages(match_df(sequences, representative))
 
                 n_assigned <- rep_stats$na[i]
 
@@ -359,49 +390,203 @@ extractRepresentativeTrajectories <- function(
 #'
 #' @export
 classifySequences <- function(
-    sequences_df, 
-    persons_df, 
+    sequences_df,
+    persons_df,
     socio_demographic_vars
 ) {
 
-    classification <- performSequenceClustering(
-		sequences_df,
-		"activity" # or transport_mode
+    n_individuals <- dplyr::n_distinct(sequences_df$pcode)
+
+	estimates <- estimateClassificationTime(n_individuals)
+
+	for (i in seq_len(nrow(estimates) - 1)) {
+		message(
+			estimates$stage[i], ": ",
+			formatDuration(estimates$estimated_seconds[i])
+		)
+	}
+
+	message(
+		"Estimated total: ",
+		formatDuration(estimates$estimated_seconds[nrow(estimates)]),
+		"\n"
 	)
 
-	person_class_ref <- extractSequenceClasses(
-		seq = classification$sequences,
-		clustering = classification$clustering,
-		nb_classes = 6
-	)
+    classification <- timed_step(
+        "Sequence clustering",
+        performSequenceClustering(sequences_df, "activity")
+    )
 
-    enriched_sequences_df <- sequences_df %>% 
-        left_join(person_class_ref, by = c('pcode'='pcode')) %>%
-        left_join(persons_df, by = c("pcode"="pcode")) %>%
-        select(-pulling_zone, -moving_state, -hcode)
-
-    individuals_summarised <- c(
-        list(NULL),
-        as.list(unique(person_class_ref$class))
-    ) %>%
-    purrr::map_dfr(
-        ~ summariseIndividualsProfiles(
-            enriched_sequences_df, 
-            socio_demographic_vars,
-            class = .x
+    person_class_ref <- timed_step(
+        "Assigning sequence classes",
+        extractSequenceClasses(
+            seq = classification$sequences,
+            clustering = classification$clustering,
+            nb_classes = 6
         )
     )
 
-    representative_trajectories <- extractRepresentativeTrajectories(
-        sequences = classification$sequences,
-        dhd = classification$distance,
-        class_ref = person_class_ref
+    enriched_sequences_df <- timed_step(
+        "Enriching sequences with individual information",
+        sequences_df %>%
+            dplyr::left_join(person_class_ref, by = "pcode") %>%
+            dplyr::left_join(persons_df, by = "pcode") %>%
+            dplyr::select(-pulling_zone, -moving_state, -hcode)
+    )
+
+    individuals_summarised <- timed_step(
+        "Calculating socio-demographic profiles",
+        c(
+            list(NULL),
+            as.list(unique(person_class_ref$class))
+        ) %>%
+            purrr::map_dfr(
+                ~ summariseIndividualsProfiles(
+                    enriched_sequences_df,
+                    socio_demographic_vars,
+                    class = .x
+                )
+            )
+    )
+
+    representative_trajectories <- timed_step(
+        "Extracting representative trajectories",
+        extractRepresentativeTrajectories(
+            sequences = classification$sequences,
+            dhd = classification$distance,
+            class_ref = person_class_ref
+        )
     )
 
     list(
-        sequences = enriched_sequences_df, 
-        class_profiles = individuals_summarised, 
+        sequences = enriched_sequences_df,
+        class_profiles = individuals_summarised,
         representative = representative_trajectories
     )
 }
 
+#' Execute and time a pipeline step
+#'
+#' @param label Description of the operation.
+#' @param expr Expression to execute.
+#'
+#' @return Result of the expression.
+#'
+#' @keywords internal
+timed_step <- function(label, expr) {
+
+    message("\n▶ ", label, " ...")
+    start_time <- Sys.time()
+
+    result <- force(expr)
+
+    elapsed <- difftime(Sys.time(), start_time, units = "secs")
+
+    message(
+        "✓ ", label, " completed in ",
+        format(round(as.numeric(elapsed), 1), nsmall = 1),
+        " seconds."
+    )
+
+    return(result)
+}
+
+#' Estimate Sequence Classification Runtime
+#'
+#' Estimates the execution time of the different stages of sequence
+#' classification based on the number of individuals to process.
+#'
+#' The estimation relies on an empirical power-law model calibrated
+#' using the Grenoble Household Travel Survey dataset (14,356 individuals).
+#' Separate scaling exponents are used for each classification stage.
+#'
+#' @param n_individuals Integer. Number of individuals to include in
+#'   the sequence classification.
+#'
+#' @return A tibble containing the estimated execution time, in seconds,
+#'   for each classification stage:
+#'   \describe{
+#'     \item{stage}{Classification stage (DHD, hierarchical clustering,
+#'       representative trajectories, or total).}
+#'     \item{reference_time}{Measured execution time for the reference
+#'       dataset, in seconds.}
+#'     \item{exponent}{Empirical scaling exponent used for estimation.}
+#'     \item{estimated_seconds}{Estimated execution time, in seconds.}
+#'   }
+#'
+#' @details
+#' The estimation uses the following model:
+#'
+#' \deqn{T(N) = T_{ref} \times (N / N_{ref})^b}
+#'
+#' where \eqn{N} is the number of individuals to process,
+#' \eqn{N_{ref}} is the reference dataset size (14,356 individuals),
+#' \eqn{T_{ref}} is the measured execution time, and \eqn{b}
+#' is the empirical scaling exponent.
+#'
+#' These estimates are indicative and may vary depending on dataset
+#' characteristics and available computing resources. The model is
+#' currently calibrated using the Grenoble dataset.
+#'
+#' @examples
+#' estimateClassificationTime(14356)
+#' estimateClassificationTime(5000)
+#'
+#' @export
+estimateClassificationTime <- function(n_individuals) {
+
+    reference_n <- 14356
+
+    calibration <- tibble::tibble(
+        stage = c(
+            "DHD",
+            "Hierarchical clustering (Agnes)",
+            "Representative trajectories"
+        ),
+        reference_time = c(317.6, 4894.2, 1602.6),
+        exponent = c(1.60, 2.85, 2.07)
+    )
+
+    estimates <- calibration %>%
+        dplyr::mutate(
+            estimated_seconds = reference_time *
+                (n_individuals / reference_n)^exponent
+        )
+
+    estimates %>%
+        dplyr::bind_rows(
+            tibble::tibble(
+                stage = "Total",
+                reference_time = NA_real_,
+                exponent = NA_real_,
+                estimated_seconds = sum(estimates$estimated_seconds)
+            )
+        )
+}
+
+#' Format Duration in Seconds
+#'
+#' Converts a duration expressed in seconds into a human-readable
+#' representation using minutes or hours and minutes.
+#'
+#' @param seconds Numeric duration expressed in seconds.
+#'
+#' @return A character string representing the duration.
+#'
+#' @keywords internal
+#'
+#' @examples
+#' formatDuration(180)
+#' formatDuration(3600)
+formatDuration <- function(seconds) {
+    minutes <- round(seconds / 60)
+
+    if (minutes < 60) {
+        return(paste(minutes, "min"))
+    }
+
+    hours <- floor(minutes / 60)
+    remaining_minutes <- minutes %% 60
+
+    paste(hours, "h", remaining_minutes, "min")
+}

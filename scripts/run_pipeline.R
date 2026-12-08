@@ -35,12 +35,28 @@ parser$add_argument(
     )
 )
 
+parser$add_argument(
+    "--sample-percentage",
+    type = "double",
+    default = NULL,
+    help = "Optional percentage of individuals to sample for sequence classification (between 0 and 100)."
+)
+
+parser$add_argument(
+    "--seed",
+    type = "integer",
+    default = 123,
+    help = "Random seed for reproducible sampling (default: 123)."
+)
+
 main <- function() {
     args <- parser$parse_args()
 
     HTSMobilityIndicators::run_pipeline(
         config_path = args$config,
-        steps = args$steps
+        steps = args$steps,
+        sample_percentage = args$sample_percentage,
+        seed = args$seed
     )
 }
 

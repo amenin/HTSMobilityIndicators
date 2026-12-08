@@ -51,7 +51,6 @@ The `data/` directory is intended for local survey data and generated files; its
 
 - R (version specified by the package requirements).
 - System build tools when required by package dependencies.
-- Git.
 
 ### Initialize the R environment
 
@@ -87,15 +86,32 @@ The pipeline can be executed from the repository root using:
 Rscript scripts/run_pipeline.R --help
 ```
 
-Use the command-line options displayed by the script to specify the configuration file.
+Use the command-line options displayed by the script to specify the configuration file, select the pipeline steps to execute, and optionally configure sequence classification sampling.
 
 The main package entry point is:
 
 ```r
-HTSMobilityIndicators::run("config/config_grenoble.yaml")
+HTSMobilityIndicators::run_pipeline(
+    config_path = "config/config_grenoble.yaml",
+    steps = c("clean", "derive", "calculate_presence"),
+    sample_percentage = 25,
+    seed = 123
+)
 ```
 
-The `run()` function loads and validates the configuration before executing data processing and indicator calculation.
+The `run_pipeline()` function loads and validates the configuration before executing the selected steps in their predefined order.
+
+The steps argument allows you to run only part of the pipeline. Available steps are:
+- `"clean"`: clean the input HTS data.
+- `"derive"`: prepare derived datasets.
+- `"build_spatial_reference"`: build the spatial reference.
+- `"calculate_presence"`: calculate presence indicators.
+- `"calculate_mobility"`: calculate mobility indicators.
+- `"calculate_flows"`: calculate flow indicators.
+- `"classify_sequences"`: classify individual activity sequences.
+If steps is omitted (NULL), all pipeline steps are executed. When a subset is provided, the steps are still executed in their predefined pipeline order, regardless of the order in which they are listed.
+
+The optional sample_percentage argument specifies the percentage of individuals to sample for sequence classification. If omitted (`NULL`), the full dataset is used. The seed argument sets the random seed to ensure reproducible sampling. These two arguments affect only the `"classify_sequences"` step.
 
 ## Generating the documentation
 

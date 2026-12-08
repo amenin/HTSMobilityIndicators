@@ -4,7 +4,7 @@
 \alias{run_sequences_classification}
 \title{Run activity sequence classification}
 \usage{
-run_sequences_classification(config)
+run_sequences_classification(config, sample_percentage = NULL, seed = 123)
 }
 \arguments{
 \item{config}{Configuration list containing the socio-demographic

@@ -244,8 +244,8 @@ mapReferenceValues <- function(df, reference) {
 
                     plyr::mapvalues(
                         as.numeric(.x),
-                        from = variable_ref$value,
-                        to = variable_ref$desc_en,
+                        from = variable_ref$original_value,
+                        to = variable_ref$mapped_value,
                         warn_missing = FALSE
                     )
                 }
@@ -271,13 +271,13 @@ mapActivitiesValues <- function(data, config) {
             activity = plyr::mapvalues(
                 as.numeric(arrival_purpose),
                 as.numeric(activity_ref$code),
-                activity_ref$desc_en,
+                activity_ref$value,
                 warn_missing = FALSE
             ),
             activity_before = plyr::mapvalues(
                 as.numeric(depart_purpose),
                 as.numeric(activity_ref$code),
-                activity_ref$desc_en,
+                activity_ref$value,
                 warn_missing = FALSE
             )
         )
@@ -304,7 +304,7 @@ mapTransportModesValues <- function(data, config) {
             transport_mode = plyr::mapvalues(
                 as.numeric(transport_mode), 
                 as.numeric(modes_ref$code), 
-                modes_ref$desc_en, 
+                modes_ref$value, 
                 warn_missing = FALSE)
             ) 
 }
