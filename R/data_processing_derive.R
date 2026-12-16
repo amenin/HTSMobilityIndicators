@@ -19,10 +19,10 @@ estimatePopulationBySpatialPartition <- function(config) {
 
     space_ref <- loadReferenceFile(config, "space")
 
-
-    for (partition in config$spatial_partitions) {
+    partitions <- getSpatialPartitions(config)
+    for (partition in partitions) {
         result_df <- persons_df %>% 
-            mutate(sector = as.numeric(toSpatialPartition(pulling_zone, partition, space_ref))) %>%
+            mutate(sector = toSpatialPartition(pulling_zone, partition, space_ref)) %>%
             group_by(sector, moving_state) %>%
             summarise(
                 total = sum(household_weight),
@@ -127,7 +127,8 @@ expandActivitiesToHourlyIntervals <- function(config){
         select(select_vars()) 
 
     space_ref <- loadReferenceFile(config, "space")
-    for (partition in config$spatial_partitions) {
+    partitions <- getSpatialPartitions(config)
+    for (partition in partitions) {
         data_df <- temp_df %>%
             mutate(destination = toSpatialPartition(destination, partition, space_ref))
         
@@ -162,7 +163,8 @@ expandTripsToHourlyIntervals <- function(config, flows = FALSE) {
         group_by(pcode) %>%
         mutate(start = depart_hour, end = arrival_hour,
             dura = end - start, 
-            times = ifelse(dura == 0, 1, trunc(dura)))
+            times = ifelse(dura == 0, 1, trunc(dura))) %>%
+        arrange(origin, start, end)
     
     # replicate the rows according to each displacement duration
     temp_df <- temp_df[rep(seq_len(nrow(temp_df)), temp_df$times),]
@@ -177,7 +179,8 @@ expandTripsToHourlyIntervals <- function(config, flows = FALSE) {
         select(select_vars(trajet = TRUE, flows = flows)) 
 
     space_ref <- loadReferenceFile(config, "space")
-    for (partition in config$spatial_partitions) {
+    partitions <- getSpatialPartitions(config)
+    for (partition in partitions) {
         data_df <- temp_df %>%
             mutate(destination = toSpatialPartition(destination, partition, space_ref))
 

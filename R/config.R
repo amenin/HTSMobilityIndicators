@@ -54,15 +54,53 @@ loadConfig <- function(config_path) {
 validateConfig <- function(config) {
   
   # Check required top-level keys
-  required_keys <- c('dataset', 'data_path', 'input_files', 'reference_files', 'spatial_partitions', 'shapefile_paths')
+  required_keys <- c('dataset', 'data_path', 'input_files', 'reference_files', 'spatial_layers')
   missing_keys <- setdiff(required_keys, names(config))
   if (length(missing_keys) > 0) {
     stop(paste("Missing configuration sections:", paste(missing_keys, collapse=", ")))
   }
+
+  if (!is.null(config$spatial_layers)) {
+    layer_names <- names(config$spatial_layers)
+    if (is.null(layer_names) || any(!nzchar(layer_names))) {
+      stop("Each entry in 'spatial_layers' must be named after its partition.")
+    }
+
+    for (layer_name in layer_names) {
+      layer <- config$spatial_layers[[layer_name]]
+      required_layer_fields <- c("path")
+      missing_layer_fields <- setdiff(required_layer_fields, names(layer))
+      if (length(missing_layer_fields) > 0) {
+        stop(
+          "Spatial layer '", layer_name, "' is missing: ",
+          paste(missing_layer_fields, collapse = ", ")
+        )
+      }
+    }
+  }
   
-  # Check required dataset keys
-  if (!all(c('name', 'area') %in% names(config$dataset))) {
-    stop("Configuration must include dataset.name and dataset.area")
+  # Check required dataset identification fields
+  dataset <- config$dataset
+
+  if (is.null(dataset)) {
+      stop("Configuration must include a dataset section.")
+  }
+
+  has_custom_id <- !is.null(dataset$custom_id) &&
+      nzchar(trimws(as.character(dataset$custom_id)))
+
+  has_name_year <- !is.null(dataset$name) &&
+      nzchar(trimws(as.character(dataset$name))) &&
+      !is.null(dataset$year) &&
+      length(dataset$year) == 1 &&
+      !is.na(dataset$year)
+
+  if (!has_custom_id && !has_name_year) {
+      stop(
+          "Dataset identification requires either 'dataset.custom_id' ",
+          "or both 'dataset.name' and 'dataset.year'.",
+          call. = FALSE
+      )
   }
   
   # Check required input files (English names)
@@ -139,7 +177,7 @@ getExpectedReferenceColumns <- function(ref_type, config = NULL) {
         ),
         activities = mapping_columns,
         transport_modes = mapping_columns,
-        space = config$spatial_partitions,
+        space = names(config$spatial_layers),
         stop("Unknown reference type: ", ref_type)
     )
 }
@@ -206,22 +244,20 @@ getOutputFilePath <- function(
 
     base_path <- config$data_path
 
-    if (is.null(base_path) || !nzchar(base_path)) {
-        stop("Missing data_path in configuration.")
+    dataset_id <- config$dataset$custom_id
+
+    if (is.null(dataset_id) || !nzchar(dataset_id)) {
+        dataset_id <- paste0(
+            gsub("[^[:alnum:]]+", "_", config$dataset$name),
+            "_",
+            config$dataset$year
+        )
     }
 
-    dir_path <- file.path(
-        base_path,
-        output_type,
-        config$dataset$area
-    )
+    dir_path <- file.path(base_path, output_type, dataset_id)
 
     if (!dir.exists(dir_path)) {
-        dir.create(
-            dir_path,
-            recursive = TRUE,
-            showWarnings = FALSE
-        )
+        dir.create(dir_path, recursive = TRUE, showWarnings = FALSE)
     }
 
     file.path(dir_path, file_name)
@@ -232,23 +268,35 @@ getOutputFilePath <- function(
 #' Checks and returns the path to a configured spatial partition shapefile.
 #'
 #' @param config A configuration list.
-#' @param partition_path Character string. Path to the shapefile,
-#'   relative to the project root.
+#' @param partition Character string. Configured spatial layer name, or a
+#'   legacy shapefile path when using `shapefile_paths`.
 #'
 #' @return Character string containing the shapefile path.
 #'
 #' @details
 #' Stops if the specified shapefile does not exist.
 #' @keywords internal
-getShapeFilePath <- function(config, partition_path) {
+getSpatialLayerConfig <- function(config, partition) {
+    layer <- config$spatial_layers[[partition]]
+    if (is.null(layer)) {
+      stop("Spatial layer not found in configuration: ", partition)
+    }
 
-  full_path <- partition_path
-  
-  if (!file.exists(full_path)) {
-    stop(paste("Shapefile not found:", full_path))
-  }
-  
-  return(full_path)
+    if (!file.exists(layer$path)) {
+      stop("Shapefile not found: ", layer$path)
+    }
+
+    return(list(
+      partition = partition,
+      path = layer$path,
+      code_column = layer$code,
+      name_column = layer$name,
+      output_name = paste0(partition, "_sectors")
+    ))
+}
+
+getSpatialPartitions <- function(config) {
+  names(config$spatial_layers)
 }
 
 #' Get variable mappings from the configuration

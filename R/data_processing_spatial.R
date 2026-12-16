@@ -68,6 +68,7 @@ calculateSpatialAreas <- function(sf, crs = 2154) {
 
     sf %>%
         mutate(
+            code = as.character(code),
             sqm = as.numeric(st_area(geometry)),
             sqkm = sqm / 1e6
         ) %>%
@@ -80,45 +81,72 @@ calculateSpatialAreas <- function(sf, crs = 2154) {
 #' Loads a shapefile, repairs invalid geometries, calculates polygon
 #' surface areas and saves the results as an intermediate RDS file.
 #'
-#' @param config Configuration containing shapefile and output paths.
-#' @param partition_path Path identifying the shapefile to process,
-#'   relative to the configured shape directory.
+#' @param config Configuration containing spatial layer definitions and
+#'   output paths.
+#' @param partition Name of the spatial layer in `config$spatial_layers`, or
+#'   a legacy path from `config$shapefile_paths`.
 #'
 #' @return Saves an intermediate RDS file containing polygon identifiers
 #'   and surface areas.
 #' @export
-processSpatialPartition <- function(config, partition_path) {
+processSpatialPartition <- function(config, partition) {
 
-    file_path <- getShapeFilePath(config, partition_path)
-    partition_name <- tools::file_path_sans_ext(basename(file_path))
+    layer <- getSpatialLayerConfig(config, partition)
 
-    message("Reading shapefile: ", file_path)
+    message("Reading shapefile: ", layer$path)
 
-    sf <- st_read(file_path, stringsAsFactors = FALSE)
+    sf <- st_read(layer$path, stringsAsFactors = FALSE)
+
+    rename_args <- c(
+        if (!is.null(layer$code_column)) {
+            rlang::set_names(layer$code_column, "code")
+        },
+        if (!is.null(layer$name_column)) {
+            rlang::set_names(layer$name_column, "name")
+        }
+    )
+
+    if (length(rename_args) > 0) {
+        sf <- sf %>%
+            dplyr::rename(!!!rename_args)
+    }
+
+    print(head(sf, 10))
 
     sf <- repairSpatialGeometries(sf)
 
-    areas <- calculateSpatialAreas(sf)
+    area_crs <- config$area_crs
+    if (is.null(area_crs)) {
+        area_crs <- 2154
+    }
+    areas <- calculateSpatialAreas(sf, crs = area_crs)
 
     saveIntermediateFile(
         areas,
         config,
-        paste0(partition_name, "_surface")
+        paste0(layer$output_name, "_surface")
     )
 }
 
 #' Process all configured spatial partitions
 #'
-#' Iterates over the shapefile paths defined in the configuration
-#' and processes each spatial partition individually.
+#' Iterates over configured spatial layers, or legacy shapefile paths, and
+#' processes each layer individually.
 #'
-#' @param config Configuration containing shapefile paths and output paths.
+#' @param config Configuration containing spatial layer definitions and
+#'   output paths.
 #'
 #' @return Processes and saves the spatial properties of all configured
 #'   partitions as intermediate RDS files.
 #' @export
 processSpatialPartitions <- function(config) {
-  for (partition_path in config$shapefile_paths) {
-    processSpatialPartition(config, partition_path)
+  if (!is.null(config$spatial_layers)) {
+    for (partition in names(config$spatial_layers)) {
+      processSpatialPartition(config, partition)
+    }
+  } else {
+    for (partition_path in config$shapefile_paths) {
+      processSpatialPartition(config, partition_path)
+    }
   }
 }

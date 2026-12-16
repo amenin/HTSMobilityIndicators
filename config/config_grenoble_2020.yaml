@@ -1,0 +1,85 @@
+# Grenoble HTS 2020 dataset configuration
+
+dataset:
+  name: "Grenoble HTS"
+  description: "Enquête mobilité - Grenoble, 2020"
+  year: "2020"
+
+data_path: "data/"
+
+input_files:
+  trips: "data/input/grenoble_2020/08c_EMC2_GRG_2020_DEPLA_Dist2010_150421.csv"
+  households: "data/input/grenoble_2020/08a_EMC2_GRG_2020_MENAGE_Coef_300421.csv"
+  persons: "data/input/grenoble_2020/08b_EMC2_GRG_2020_PERSO_Coef_300421.csv"
+  legs: "data/input/grenoble_2020/08d_EMC2_GRG_2020_TRAJET_Dist2010_150421.csv"
+
+reference_files:
+  space: "data/config/grenoble_2020/space_ref.csv"
+  socio_demographics: "data/config/grenoble_2020/semantic_ref_2020.csv"
+  activities: "data/config/grenoble_2020/activity_ref_2020.csv"
+  transport_modes: "data/config/grenoble_2020/modes_ref_2020.csv"
+
+# Source variables in the Grenoble 2020 CSV exports.
+# Identifiers and sampling fields are repeated across the survey tables.
+variables_mapping:
+  households:
+    pulling_zone: MP2
+    sample: ECH
+    household_weight: COEM
+
+  persons:
+    pulling_zone: PP2
+    sample: ECH
+    person: PER
+    moving_state: P19
+
+  trips:
+    pulling_zone: DP2
+    sample: ECH
+    person: PER
+    trip_nb: NDEP
+    origin: D3
+    destination: D7
+    depart_hour:
+      column: D4
+      format: HHMM
+    arrival_hour:
+      column: D8
+      format: HHMM
+    depart_purpose: D2A
+    arrival_purpose: D5A
+
+  legs:
+    pulling_zone: TP2
+    sample: ECH
+    person: PER
+    trip_nb: NDEP
+    leg_nb: T1
+    transport_mode: T3
+
+  socio_demographics:
+    sex: P2
+    age: P4
+    occupation: P7
+    profession: P9
+
+  transport_mode_use_frequency:
+    bicycle: P19
+    motorbike: P20
+    car_driver: P21
+    car_passenger: P23
+    pts: P23b
+    tramway: P24 
+    other_urban_transport: P23c
+    coach: P24b
+    regional_train: P24c
+
+spatial_layers:
+  DTIR: 
+    path: "data/map/grenoble_2020/dtir_2020_emc2.shp"
+    code: "dtir"
+    name: "l_dtir"
+
+objects:
+  - "trips"
+  - "movers"

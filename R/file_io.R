@@ -20,7 +20,6 @@
 loadHTSFiles <- function(config) {
 
     input_files <- config$input_files
-	print(input_files)
 
     if (is.null(input_files) || length(input_files) == 0) {
         stop("No input files provided.")
@@ -44,69 +43,134 @@ loadHTSFiles <- function(config) {
     return(hts_files)
 }
 
-#' Read and merge HTS SPSS files
+#' Read and merge HTS input files
 #'
-#' Reads one or more SPSS files and combines their observations into
-#' a single data frame when multiple files are provided.
+#' Reads one or more input files and combines their observations
+#' row-wise when multiple files are provided.
 #'
-#' @param file_paths Character vector containing the paths to SPSS
-#'   (`.sav`) files.
+#' @param file_paths Character vector containing input file paths.
 #'
-#' @return A data frame containing the observations from all input files.
-#'   If only one file is provided, returns its contents without merging.
+#' @return A data frame containing the observations from all files.
 #'
-#' @details
-#' Each file is read using [foreign::read.spss()] with
-#' `to.data.frame = TRUE`.
-#' Multiple data frames are combined row-wise using [dplyr::bind_rows()].
-#' Columns missing from individual files are filled with `NA`.
-#'
-#' @seealso [loadHTSFiles()]
+#' @seealso [readFile()]
 #' @keywords internal
 mergeHtsFiles <- function(file_paths) {
 
     if (is.null(file_paths) || length(file_paths) == 0) {
-        stop("No file paths provided.")
+        stop("No file paths provided.", call. = FALSE)
     }
 
-    dfs <- lapply(file_paths, function(file_path) {
-
-        if (!file.exists(file_path)) {
-            stop("File not found: ", file_path)
-        }
-
-        message("Loading: ", file_path)
-
-        tryCatch(
-            foreign::read.spss(
-                file_path,
-                to.data.frame = TRUE
-            ),
-            error = function(e) {
-                stop(
-                    "Failed to load file: ", file_path,
-                    "\nReason: ", conditionMessage(e),
-                    call. = FALSE
-                )
-            }
-        )
-    })
+    dfs <- lapply(file_paths, readFile)
 
     if (length(dfs) == 1) {
         return(dfs[[1]])
     }
 
-    tryCatch(
-        dplyr::bind_rows(dfs),
-        error = function(e) {
-            stop(
-                "Failed to merge files: ",
-                paste(file_paths, collapse = ", "),
-                "\nReason: ", conditionMessage(e),
-                call. = FALSE
+    validateFileSchemas(dfs, file_paths)
+
+    dplyr::bind_rows(dfs)
+}
+
+# TODO: test with Lyon datasets
+#' Validate schemas before merging datasets
+#'
+#' Checks column names and data types across datasets.
+#' Missing or additional columns generate warnings, while incompatible
+#' data types raise an error.
+#'
+#' @param dfs List of data frames to compare.
+#' @param file_paths Character vector containing the corresponding file paths.
+#'
+#' @return Invisibly returns TRUE if schemas are compatible.
+#' @throws An error if a column has incompatible data types.
+#'
+#' @keywords internal
+validateFileSchemas <- function(dfs, file_paths) {
+
+    reference_names <- names(dfs[[1]])
+    reference_file <- file_paths[[1]]
+
+    errors <- character()
+    warnings <- character()
+
+    for (i in seq_along(dfs)[-1]) {
+
+        current_names <- names(dfs[[i]])
+
+        missing <- setdiff(reference_names, current_names)
+        additional <- setdiff(current_names, reference_names)
+
+        if (length(missing) > 0) {
+            warnings <- c(
+                warnings,
+                paste0(
+                    file_paths[[i]],
+                    ": missing columns: ",
+                    paste(missing, collapse = ", ")
+                )
             )
         }
-    )
+
+        if (length(additional) > 0) {
+            warnings <- c(
+                warnings,
+                paste0(
+                    file_paths[[i]],
+                    ": additional columns: ",
+                    paste(additional, collapse = ", ")
+                )
+            )
+        }
+
+        # Check types of columns present in both datasets
+        common_names <- intersect(reference_names, current_names)
+
+        for (column in common_names) {
+
+            compatible <- tryCatch(
+                {
+                    vctrs::vec_ptype2(
+                        dfs[[1]][[column]],
+                        dfs[[i]][[column]]
+                    )
+                    TRUE
+                },
+                error = function(e) FALSE
+            )
+
+            if (!compatible) {
+                errors <- c(
+                    errors,
+                    paste0(
+                        file_paths[[i]],
+                        ": incompatible type for column '", column,
+                        "' (", paste(class(dfs[[i]][[column]]), collapse = "/"),
+                        "; reference type: ",
+                        paste(class(dfs[[1]][[column]]), collapse = "/"),
+                        " in ", reference_file, ")"
+                    )
+                )
+            }
+        }
+    }
+
+    if (length(warnings) > 0) {
+        warning(
+            "Schema differences detected:\n- ",
+            paste(warnings, collapse = "\n- "),
+            call. = FALSE
+        )
+    }
+
+    if (length(errors) > 0) {
+        stop(
+            "Input files have incompatible schemas:\n- ",
+            paste(errors, collapse = "\n- "),
+            call. = FALSE
+        )
+    }
+
+    invisible(TRUE)
 }
 
 #' Save an intermediate dataset
@@ -127,7 +191,7 @@ saveIntermediateFile <- function(
     data, 
     config, 
     filename, 
-    csv = FALSE
+    csv = TRUE
 ) {
     message("Saving ", filename, " data...")
 
@@ -146,22 +210,66 @@ saveIntermediateFile <- function(
 
 #' Read a dataset from a file
 #'
-#' Reads a dataset from a CSV or RDS file. The file format is determined
-#' from its extension.
+#' Detects the file format from its extension and reads its contents.
 #'
-#' @param file_path Character string containing the path to the file.
+#' @param file_path Path to the file.
 #'
-#' @return The contents of the file. CSV files are read as a data frame
-#'   using [readr::read_csv()], while other files are read using
-#'   [readRDS()].
+#' @return The contents of the file.
 #'
 #' @keywords internal
 readFile <- function(file_path) {
-    if (grepl("\\.csv$", file_path, ignore.case = TRUE)) {
-        readr::read_csv(file_path, show_col_types = FALSE)
-    } else {
-        readRDS(file_path)
+
+    if (!file.exists(file_path)) {
+        stop("File not found: ", file_path, call. = FALSE)
     }
+
+    extension <- tolower(tools::file_ext(file_path))
+
+    message("Loading: ", file_path)
+
+    tryCatch(
+        switch(
+            extension,
+            sav = foreign::read.spss(file_path, to.data.frame = TRUE),
+            csv = readr::read_delim(
+                file_path,
+                delim = detectCsvDelimiter(file_path),
+                show_col_types = FALSE
+            ),
+            rds = readRDS(file_path),
+            stop("Unsupported file format: .", extension, call. = FALSE)
+        ),
+        error = function(e) {
+            stop(
+                "Failed to read file: ", file_path,
+                "\nReason: ", conditionMessage(e),
+                call. = FALSE
+            )
+        }
+    )
+}
+
+detectCsvDelimiter <- function(file_path) {
+
+    first_lines <- readLines(file_path, n = 5, warn = FALSE)
+
+    delimiters <- c("," = ",", ";" = ";", "\t" = "\t")
+
+    counts <- vapply(
+        delimiters,
+        function(delimiter) {
+            max(stringr::str_count(first_lines, stringr::fixed(delimiter)))
+        },
+        numeric(1)
+    )
+
+    delimiter <- names(which.max(counts))
+
+    if (max(counts) == 0) {
+        stop("Could not detect CSV delimiter: ", file_path)
+    }
+
+    delimiters[[delimiter]]
 }
 
 #' Load an intermediate dataset

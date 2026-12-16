@@ -4,7 +4,8 @@
 dataset:
   name: "Grenoble HTS"
   description: "Household Travel Survey - Grenoble metropolitan area"
-  area: "grenoble"
+  year: "2010"
+  custom_id: "grenoble_2010"
 
 # Root directory for generated data
 data_path: "data/"
@@ -13,10 +14,10 @@ data_path: "data/"
 # The paths.input base path is maintained for backwards compatibility but
 # input files now specify their full paths directly
 input_files:
-  trips: "data/SPSS/grenoble/deplacement.sav"
-  households: "data/SPSS/grenoble/menage.sav"
-  persons: "data/SPSS/grenoble/personne.sav"
-  legs: "data/SPSS/grenoble/trajet.sav"
+  trips: "data/input/grenoble_2010/deplacement.sav"
+  households: "data/input/grenoble_2010/menage.sav"
+  persons: "data/input/grenoble_2010/personne.sav"
+  legs: "data/input/grenoble_2010/trajet.sav"
 
 # Reference data files (full paths relative to project root)
 # These are user-provided configuration files specifying reference data
@@ -30,37 +31,42 @@ reference_files:
 # Variable mapping - maps SPSS column names to internal reference names
 # Format: internal_reference_name: spss_column_name
 variables_mapping:
-  pulling_zone: TIRA  # Same for all file types
-  
-  # Identifier columns
-  trip_id: DP2
-  household_id: MP3
-  person_id: PP2
-  
-  # Common sampling columns
-  sample: ECH
-  person: P0
-  
-  # Trip-related columns
-  trip_nb: D1
-  origin: D3
-  destination: D7
-  depart_hour: D4A
-  depart_min: D4B
-  arrival_hour: D8A
-  arrival_min: D8B
-  depart_purpose: D2
-  arrival_purpose: D5
-  
-  # Leg/mode columns
-  leg_nb: T1
-  transport_mode: T3
-  
-  # Household columns
-  household_weight: COEm
-  
-  # Person columns
-  moving_state: P25
+  households:
+    zone_fine: MP3
+    pulling_zone: TIRA
+    sample: ECH
+    household_weight: COEm
+
+  persons:
+    zone_fine: PP2
+    pulling_zone: TIRA
+    sample: ECH
+    person: P0
+    moving_state: P25
+
+  trips:
+    zone_fine: DP2
+    pulling_zone: TIRA
+    sample: ECH
+    person: P0
+    trip_nb: D1
+    origin: D3
+    destination: D7
+    depart_hour: D4A
+    depart_min: D4B
+    arrival_hour: D8A
+    arrival_min: D8B
+    depart_purpose: D2
+    arrival_purpose: D5
+
+  legs:
+    pulling_zone: TIRA
+    sample: ECH
+    zone_fine: DP2
+    person: P0
+    trip_nb: D1
+    leg_nb: T1
+    transport_mode: T3
 
   socio_demographics:
     sex: P2
@@ -77,7 +83,7 @@ variables_mapping:
     car_driver: P21
     car_passenger: P22
     urban_bus: P23b
-    tram: P24
+    tramway: P24
     other_urban_transport: P23c
     coach: P24b
     regional_train: P24c 
@@ -85,16 +91,15 @@ variables_mapping:
 
 
 # Territorial partitions to process
-shapefile_paths:
-  - "data/map/grenoble/OD_sectors.shp"
-  - "data/map/grenoble/DTIR_sectors.shp"
-  - "data/map/grenoble/D30_sectors.shp"
-  - "data/map/grenoble/D10_sectors.shp"
+spatial_layers:
+  DTIR: 
+    path: "data/map/grenoble/DTIR_sectors.shp"
+    
+  D30:
+    path: "data/map/grenoble/D30_sectors.shp"
 
-spatial_partitions: 
-  - "D10"
-  - "D30"
-  - "DTIR"
+  D10:
+    path: "data/map/grenoble/D10_sectors.shp"
 
 objects:
   - "trips"

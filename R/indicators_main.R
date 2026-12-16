@@ -205,7 +205,8 @@ run_sequences_classification <- function(
 #' @export
 run_presence_indicators <- function(config) {
 	presence_results <- list()
-	for (partition in config$spatial_partitions) {
+	partitions <- getSpatialPartitions(config)
+	for (partition in partitions) {
 		intermediate_data <- readIntermediateFiles(config, partition)
 
 		message(paste('Calculating presence indicators for', partition, 'partition...'))
@@ -247,7 +248,8 @@ run_presence_indicators <- function(config) {
 #' @export
 run_flows_indicators <- function(config) {
 	flows_results <- list()
-	for (partition in config$spatial_partitions) {
+	partitions <- getSpatialPartitions(config)
+	for (partition in partitions) {
 		intermediate_data <- readIntermediateFiles(config, partition)
 
 		message(paste('Calculating flow indicators for', partition, 'partition...'))
@@ -282,7 +284,8 @@ run_flows_indicators <- function(config) {
 #' @export
 run_mobility_indicators <- function(config) {
 	mobility_results <- list()
-	for (partition in config$spatial_partitions) {
+	partitions <- getSpatialPartitions(config)
+	for (partition in partitions) {
 		intermediate_data <- readIntermediateFiles(config, partition)
 
 		message(paste('Calculating mobility indicators for', partition, 'partition...'))

@@ -15,62 +15,83 @@ cleanHTSFiles <- function(config) {
 
     input_data <- loadHTSFiles(config)
 
-    input_data <- lapply(input_data, function(dataset) {
-        dataset %>% 
-            renameVariables(config) %>%
-            createSurveyCode()
-    })
+    if (!"households" %in% names(input_data)) {
+        stop("The input files must include a 'households' dataset.")
+    }
 
-    household_weights <- createHouseholdWeightReference(input_data$households)
+    # Process households first so their weights are available to every other table.
+    processing_order <- c("households", setdiff(names(input_data), "households"))
+    household_weights <- NULL
+    cleaned_data <- list()
 
-    input_data$households <- NULL # Done with households
-
-    # Process remaning datasets
-    input_data <- purrr::imap(input_data, function(dataset, dataset_name) {
+    for (dataset_name in processing_order) {
         message("Processing dataset: ", dataset_name)
 
-        df <- dataset %>%
+        df <- input_data[[dataset_name]] %>%
+            renameVariables(config, dataset_name) %>%
+            createSurveyCode()
+
+        if (dataset_name == "households") {
+            household_weights <- createHouseholdWeightReference(df)
+            next
+        }
+
+        if (is.null(household_weights)) {
+            stop("Household weights must be derived before processing other datasets.")
+        }
+
+        df <- df %>%
             left_join(household_weights, by = "hcode")
 
         if (dataset_name == "trips") {
-            df <- df %>% 
+            df <- df %>%
+                transformTimeVariables(config, dataset_name) %>%
                 filter(depart_hour <= 28 & arrival_hour <= 28) %>%
                 mutate(
                     depart_min = roundToNearest5(as.numeric(depart_min)),
-                    arrival_min = roundToNearest5(as.numeric(arrival_min)), 
+                    arrival_min = roundToNearest5(as.numeric(arrival_min)),
                     depart_hour = as.numeric(depart_hour),
-                    arrival_hour = as.numeric(arrival_hour)
+                    arrival_hour = as.numeric(arrival_hour), 
+                    origin = as.character(origin),
+                    destination = as.character(destination)
                 ) %>%
                 mapActivitiesValues(config) %>%
                 toPullingSectors(config) %>%
-                select(hcode, pcode, pulling_zone, trip_nb, origin, destination, 
+                select(hcode, pcode, pulling_zone, trip_nb, origin, destination,
                     depart_hour, depart_min, arrival_hour, arrival_min, activity_before, activity,
-                    household_weight)
+                    household_weight) %>%
+                arrange(hcode, pcode, trip_nb)
 
-            saveIntermediateFile(df, config, "trips")
+            saveIntermediateFile(df, config, "trips", csv = TRUE)
         }
 
         if (dataset_name == "persons") {
-            df <- df %>% 
+            df <- df %>%
                 completePersonInfo(config) %>%
-                select(hcode, pcode, pulling_zone, moving_state, household_weight, 
-                    names(getVariableMapping(config, "socio_demographics")))
+                mutate(pulling_zone = getPullingSector(pulling_zone)) %>%
+                select(hcode, pcode, pulling_zone, moving_state, household_weight,
+                    names(getVariableMapping(config, "socio_demographics"))) 
 
-            saveIntermediateFile(df, config, "persons")
+            saveIntermediateFile(df, config, "persons", csv = TRUE)
         }
 
         if (dataset_name == "legs") {
-            df <- df %>% 
-                mapTransportModesValues(config) %>%
-                select(hcode, pcode, leg_nb, trip_nb, transport_mode, household_weight)
+            df <- df %>%
+                select(hcode, pcode, leg_nb, trip_nb, transport_mode, household_weight) %>%
+                arrange(hcode, pcode, trip_nb, leg_nb)
+
+            saveIntermediateFile(df, config, "legs", csv = TRUE)
         }
 
-        return(df)
-    })
+        cleaned_data[[dataset_name]] <- df
+    }
 
-    trips_legs_df <- combineTripsAndLegs(input_data$trips, input_data$legs) 
+    input_data <- cleaned_data
 
-    saveIntermediateFile(trips_legs_df, config, "trips_with_legs")
+    trips_legs_df <- combineTripsAndLegs(input_data$trips, input_data$legs) %>%
+        mapTransportModesValues(config)
+
+    saveIntermediateFile(trips_legs_df, config, "trips_with_legs", csv = TRUE)
 
 
 }
@@ -85,18 +106,19 @@ cleanHTSFiles <- function(config) {
 #'
 #' @return Dataset containing the selected and renamed variables.
 #' @keywords internal
-renameVariables <- function(data, config) {
+renameVariables <- function(data, config, dataset_name) {
 
-    mapping <- getVariableMapping(config)
+    mapping <- getVariableMapping(config, dataset_name)
 
-    # Keep only simple mappings (exclude nested mappings)
-    mapping <- mapping[lengths(mapping) == 1]
-
-    if (length(mapping) == 0) {
+    if (is.null(mapping) || length(mapping) == 0) {
         return(data)
     }
 
-    old_names <- unlist(mapping, use.names = FALSE)
+    # Extract source column names from simple and structured mappings
+    old_names <- purrr::map_chr(mapping, function(x) {
+        if (is.list(x)) x$column else x
+    })
+
     new_names <- names(mapping)
 
     # Keep only variables present in the dataset
@@ -111,6 +133,89 @@ renameVariables <- function(data, config) {
         dplyr::rename(!!!rename_args)
 }
 
+#' Standardize departure and arrival time variables
+#'
+#' Splits combined HHMM variables into hour and minute columns.
+#' Variables already provided separately are left unchanged.
+#'
+#' @param data Dataset containing the time variables.
+#' @param config Dataset configuration.
+#' @param dataset_name Name of the dataset in the configuration.
+#'
+#' @return Dataset with standardized hour and minute columns.
+#'
+#' @keywords internal
+transformTimeVariables <- function(data, config, dataset_name) {
+
+    mapping <- getVariableMapping(config, dataset_name)
+
+    time_variables <- c("depart", "arrival")
+
+    message("Transforming time variables...")
+    for (time_type in time_variables) {
+
+        hour_name <- paste0(time_type, "_hour")
+        minute_name <- paste0(time_type, "_min")
+
+        # Already standardized: separate hour and minute columns
+        if (all(c(hour_name, minute_name) %in% names(data))) {
+            next
+        }
+
+        # Retrieve the configured hour variable
+        time_mapping <- mapping[[hour_name]]
+
+        if (is.null(time_mapping) ||
+            !is.list(time_mapping) ||
+            !identical(toupper(time_mapping$format), "HHMM")) {
+            next
+        }
+
+        source_column <- hour_name
+
+        if (!source_column %in% names(data)) {
+            stop(
+                "Missing source column for ", hour_name,
+                " in dataset ", dataset_name, ".",
+                call. = FALSE
+            )
+        }
+
+        # Convert HHMM into hour and minute components
+        time_value <- stringr::str_pad(
+            as.character(data[[source_column]]),
+            width = 4,
+            side = "left",
+            pad = "0"
+        )
+
+        data[[hour_name]] <- as.integer(substr(time_value, 1, 2))
+        data[[minute_name]] <- as.integer(substr(time_value, 3, 4))
+
+        # Validate time values
+        invalid <- !is.na(time_value) & (
+            nchar(time_value) != 4 |
+            data[[minute_name]] > 59
+        )
+
+        if (any(invalid)) {
+            warning(
+                "Invalid HHMM values in column '", source_column,
+                "' for ", time_type, " time. Example: ",
+                paste(head(unique(time_value[invalid]), 5), collapse = ", "),
+                call. = FALSE
+            )
+        }
+
+        # Remove the original combined column
+        #data[[source_column]] <- NULL
+    }
+
+    message("Time transformation done!")
+
+    data
+}
+
 #' Create household expansion-weight reference
 #'
 #' Extracts unique household identifiers and their expansion weights.
@@ -121,7 +226,7 @@ renameVariables <- function(data, config) {
 #'   and household weights (`household_weight`).
 #' @export
 createHouseholdWeightReference <- function(household_data) {
-    household_data %>% 
+    household_data %>%
         select(hcode, household_weight) %>%
         distinct()
 }
@@ -143,6 +248,7 @@ toPullingSectors <- function(data, config) {
 
 	data %>%
 		mutate(
+            pulling_zone = getPullingSector(pulling_zone),
 			origin = getPullingSector(origin),
 			destination = getPullingSector(destination)
 		) %>%
@@ -163,7 +269,7 @@ toPullingSectors <- function(data, config) {
 #' @return Numeric vector containing the corresponding pulling sector codes.
 #'
 #' @keywords internal
-getPullingSector <- function(x) (as.numeric(substr(x, 1, 3)))
+getPullingSector <- function(x) (substr(x, 1, 3))
 
 #' Complete and standardize person information
 #'
@@ -194,7 +300,7 @@ completePersonInfo <- function(data, config) {
         # NA values mean data is missing, treat as not_mov (code 2)
         mutate(
             moving_state = if_else(
-                as.numeric(moving_state) == 1,
+                coalesce(as.numeric(moving_state), 2) == 1,
                 "moving",
                 "stationary"
             )
@@ -206,10 +312,11 @@ completePersonInfo <- function(data, config) {
         ungroup() %>%
         distinct(pcode, .keep_all = TRUE) %>%
         mutate(
+            age = as.numeric(age),
             age = cut(
                 age,
-                breaks = c(18, 25, 35, 50, 65, Inf),
-                labels = c("18-24", "25-34", "35-49", "50-64", "65+"),
+                breaks = c(0, 18, 25, 35, 50, 65, Inf),
+                labels = c("<18", "18-24", "25-34", "35-49", "50-64", "65+"),
                 right = FALSE
             )
         )
@@ -300,7 +407,8 @@ mapTransportModesValues <- function(data, config) {
 	modes_ref <- loadReferenceFile(config, "transport_modes")
 	data %>%	
 		mutate(
-            transport_mode = replace_na(transport_mode, 0),
+            transport_mode = as.numeric(transport_mode),
+            transport_mode = tidyr::replace_na(transport_mode, 0),
             transport_mode = plyr::mapvalues(
                 as.numeric(transport_mode), 
                 as.numeric(modes_ref$code), 
@@ -346,27 +454,18 @@ combineTripsAndLegs <- function(trips, legs) {
 #' @keywords internal
 createSurveyCode <- function(data) {
 
-    record_id_col <- grep("_id$", names(data), value = TRUE)
-
-    if (length(record_id_col) != 1) {
-        stop("Expected exactly one column ending in '_id'.")
+    zone_fine_code <- if ("zone_fine" %in% names(data)) {
+        str_pad(data$zone_fine, 3, pad = "0")
+    } else {
+        ""
     }
-
-    record_id <- data[[record_id_col]]
 
     data <- data %>%
         mutate(
-            hcode = ifelse(
-                is.na(record_id),
-                paste0(
-                    pulling_zone,
-                    str_pad(sample, 4, pad = "0")
-                ),
-                paste0(
-                    pulling_zone,
-                    str_pad(record_id, 3, pad = "0"),
-                    str_pad(sample, 4, pad = "0")
-                )
+            hcode = paste0(
+                pulling_zone,
+                zone_fine_code,
+                str_pad(sample, 4, pad = "0")
             )
         )
 

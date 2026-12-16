@@ -1,11 +1,4 @@
-source('utils.r')
-
-parser <- setParser('Prepare files for indicators')
-
-args <- parser$parse_args()
-args$area = 'lyon'
-
-loadPackages(c('sf'))
+library(sf)
 
 readShapeFile <- function(file_name){
   file_path <- getFilePath(args$shape, file_name)
@@ -71,3 +64,42 @@ space_ref <- od_ref %>% mutate(t30 = mapvalues(t90, from = space_ref$t90, to = s
 
 write_csv(space_ref, getFilePath(args$csv, 'space_ref.csv'))
 saveRDS(space_ref, getFilePath(args$rds, 'space_ref.rds'))
+
+# Grenoble 2020
+
+od_sf <- st_read("data/map/grenoble_2020/od_fines_2020_merged_colored.shp", stringsAsFactors = FALSE) %>%
+    st_transform("+proj=longlat +ellps=GRS80") %>%
+    st_drop_geometry() 
+View(od_sf)
+unique(od_sf$dtir)
+
+d30_sf <- st_read("data/map/grenoble_2020/d30.shp") %>%
+  st_transform("+proj=longlat +ellps=GRS80") %>%
+  st_drop_geometry()
+
+View(d30_sf)
+
+
+space_ref <- od_sf %>% 
+  mutate(
+    OD = zf,
+    DTIR = dtir
+  ) %>%
+  select(OD, DTIR) 
+
+View(space_ref)
+View(d30_sf)
+
+unique(d30_sf$dtir)
+
+space_ref <- space_ref %>% 
+  left_join(d30_sf, by=c("DTIR"="dtir")) %>%
+  select(OD, DTIR, D30, D10) %>%
+  mutate(
+    D30 = substr(D30, 5, 6), 
+    D10 = substr(D10, 5, 6)
+  )
+
+readr::write_csv(space_ref, "data/config/grenoble_2020/space_ref.csv")
+
+View(space_ref)
