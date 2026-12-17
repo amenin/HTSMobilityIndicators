@@ -26,7 +26,10 @@ HTSMobilityIndicators/
 ├── scripts/                 # Executable scripts
 │   └── run_pipeline.R       # Pipeline command-line entry point
 ├── config/                  # Example YAML configurations
-│   └── config_grenoble.yaml
+│   ├── config_grenoble_2010.yaml
+│   ├── config_grenoble_2020.yaml
+│   ├── config_lyon_2015.yaml
+│   └── template_config.yaml
 ├── data/                    # Local input, intermediate and output data
 ├── utilities/                # Standalone data preparation helpers
 ├── docs/                    # Generated pkgdown website
@@ -68,15 +71,15 @@ See [DEPENDENCIES.md](DEPENDENCIES.md) for additional information about dependen
 
 ### Configure the pipeline
 
-Create or adapt a YAML configuration file based on:
+Create or adapt a YAML configuration file using the [configuration guide](config/README.md) and [`template_config.yaml`](config/template_config.yaml):
 
 ```text
-config/config_grenoble.yaml
+config/template_config.yaml
 ```
 
-The configuration describes the dataset, input files, reference files, variable mappings, spatial partitions, and output paths.
+The configuration describes dataset metadata, input files, reference files, variable mappings, spatial layers, and output paths. Input files can be CSV, SPSS, RDS, or Excel (`.xls`/`.xlsx`); Excel inputs use the first worksheet. Reference files must be CSV, and spatial layers must be shapefiles (`.shp`). File names and locations can be customized in the YAML.
 
-Input survey data and reference files must be provided separately. The example configuration illustrates the expected structure and settings.
+The configuration guide covers multiple input files per type, reference file schemas, spatial layer fields, and the optional `area_crs` setting used for polygon area calculations. Input survey data, reference files, and shapefiles must be provided separately.
 
 ### Run the pipeline
 
@@ -92,7 +95,7 @@ The main package entry point is:
 
 ```r
 HTSMobilityIndicators::run_pipeline(
-    config_path = "config/config_grenoble.yaml",
+    config_path = "config/config_grenoble_2010.yaml",
     steps = c("clean", "derive", "calculate_presence"),
     sample_percentage = 25,
     seed = 123
@@ -102,6 +105,7 @@ HTSMobilityIndicators::run_pipeline(
 The `run_pipeline()` function loads and validates the configuration before executing the selected steps in their predefined order.
 
 The steps argument allows you to run only part of the pipeline. Available steps are:
+
 - `"clean"`: clean the input HTS data.
 - `"derive"`: prepare derived datasets.
 - `"build_spatial_reference"`: build the spatial reference.
@@ -109,7 +113,7 @@ The steps argument allows you to run only part of the pipeline. Available steps 
 - `"calculate_mobility"`: calculate mobility indicators.
 - `"calculate_flows"`: calculate flow indicators.
 - `"classify_sequences"`: classify individual activity sequences.
-If steps is omitted (NULL), all pipeline steps are executed. When a subset is provided, the steps are still executed in their predefined pipeline order, regardless of the order in which they are listed.
+  If steps is omitted (NULL), all pipeline steps are executed. When a subset is provided, the steps are still executed in their predefined pipeline order, regardless of the order in which they are listed.
 
 The optional sample_percentage argument specifies the percentage of individuals to sample for sequence classification. If omitted (`NULL`), the full dataset is used. The seed argument sets the random seed to ensure reproducible sampling. These two arguments affect only the `"classify_sequences"` step.
 

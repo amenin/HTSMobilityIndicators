@@ -82,7 +82,6 @@ mergeHtsFiles <- function(file_paths) {
 #' @param file_paths Character vector containing the corresponding file paths.
 #'
 #' @return Invisibly returns TRUE if schemas are compatible.
-#' @throws An error if a column has incompatible data types.
 #'
 #' @keywords internal
 validateFileSchemas <- function(dfs, file_paths) {

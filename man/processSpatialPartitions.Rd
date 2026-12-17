@@ -7,13 +7,14 @@
 processSpatialPartitions(config)
 }
 \arguments{
-\item{config}{Configuration containing shapefile paths and output paths.}
+\item{config}{Configuration containing spatial layer definitions and
+output paths.}
 }
 \value{
 Processes and saves the spatial properties of all configured
 partitions as intermediate RDS files.
 }
 \description{
-Iterates over the shapefile paths defined in the configuration
-and processes each spatial partition individually.
+Iterates over configured spatial layers, or legacy shapefile paths, and
+processes each layer individually.
 }

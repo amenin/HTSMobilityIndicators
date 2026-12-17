@@ -4,13 +4,14 @@
 \alias{processSpatialPartition}
 \title{Process a spatial partition shapefile}
 \usage{
-processSpatialPartition(config, partition_path)
+processSpatialPartition(config, partition)
 }
 \arguments{
-\item{config}{Configuration containing shapefile and output paths.}
+\item{config}{Configuration containing spatial layer definitions and
+output paths.}
 
-\item{partition_path}{Path identifying the shapefile to process,
-relative to the configured shape directory.}
+\item{partition}{Name of the spatial layer in \code{config$spatial_layers}, or
+a legacy path from \code{config$shapefile_paths}.}
 }
 \value{
 Saves an intermediate RDS file containing polygon identifiers

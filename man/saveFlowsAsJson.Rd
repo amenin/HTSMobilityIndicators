@@ -27,6 +27,6 @@ Each matrix is represented by its row names (\code{sectors}) and its
 row values (\code{values}).
 }
 \seealso{
-\code{\link[jsonlite:write_json]{jsonlite::write_json()}}
+\code{\link[jsonlite:read_json]{jsonlite::write_json()}}
 }
 \keyword{internal}

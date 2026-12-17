@@ -2,29 +2,21 @@
 % Please edit documentation in R/file_io.R
 \name{mergeHtsFiles}
 \alias{mergeHtsFiles}
-\title{Read and merge HTS SPSS files}
+\title{Read and merge HTS input files}
 \usage{
 mergeHtsFiles(file_paths)
 }
 \arguments{
-\item{file_paths}{Character vector containing the paths to SPSS
-(\code{.sav}) files.}
+\item{file_paths}{Character vector containing input file paths.}
 }
 \value{
-A data frame containing the observations from all input files.
-If only one file is provided, returns its contents without merging.
+A data frame containing the observations from all files.
 }
 \description{
-Reads one or more SPSS files and combines their observations into
-a single data frame when multiple files are provided.
-}
-\details{
-Each file is read using \code{\link[foreign:read.spss]{foreign::read.spss()}} with
-\code{to.data.frame = TRUE}.
-Multiple data frames are combined row-wise using \code{\link[dplyr:bind_rows]{dplyr::bind_rows()}}.
-Columns missing from individual files are filled with \code{NA}.
+Reads one or more input files and combines their observations
+row-wise when multiple files are provided.
 }
 \seealso{
-\code{\link[=loadHTSFiles]{loadHTSFiles()}}
+\code{\link[=readFile]{readFile()}}
 }
 \keyword{internal}

@@ -7,15 +7,12 @@
 readFile(file_path)
 }
 \arguments{
-\item{file_path}{Character string containing the path to the file.}
+\item{file_path}{Path to the file.}
 }
 \value{
-The contents of the file. CSV files are read as a data frame
-using \code{\link[readr:read_csv]{readr::read_csv()}}, while other files are read using
-\code{\link[=readRDS]{readRDS()}}.
+The contents of the file.
 }
 \description{
-Reads a dataset from a CSV or RDS file. The file format is determined
-from its extension.
+Detects the file format from its extension and reads its contents.
 }
 \keyword{internal}

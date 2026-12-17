@@ -36,3 +36,4 @@ Suggests:
 URL: https://github.com/amenin/HTSMobilityIndicators
 BugReports: https://github.com/amenin/HTSMobilityIndicators/issues
 Config/roxygen2/version: 8.1.2
+RoxygenNote: 7.2.3

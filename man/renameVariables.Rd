@@ -4,7 +4,7 @@
 \alias{renameVariables}
 \title{Rename mapped variables}
 \usage{
-renameVariables(data, config)
+renameVariables(data, config, dataset_name)
 }
 \arguments{
 \item{data}{Input dataset.}

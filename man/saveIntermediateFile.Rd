@@ -4,7 +4,7 @@
 \alias{saveIntermediateFile}
 \title{Save an intermediate dataset}
 \usage{
-saveIntermediateFile(data, config, filename, csv = FALSE)
+saveIntermediateFile(data, config, filename, csv = TRUE)
 }
 \arguments{
 \item{data}{Data frame or R object to save.}
