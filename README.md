@@ -71,7 +71,7 @@ See [DEPENDENCIES.md](DEPENDENCIES.md) for additional information about dependen
 
 ### Configure the pipeline
 
-Create or adapt a YAML configuration file using the [configuration guide](config/README.md) and [`template_config.yaml`](config/template_config.yaml):
+Create or adapt a YAML configuration file using the [configuration guide](CONFIGURATION.md) and [`template_config.yaml`](config/template_config.yaml):
 
 ```text
 config/template_config.yaml
