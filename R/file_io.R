@@ -318,6 +318,23 @@ loadReferenceFile <- function(config, ref_type) {
   readFile(file_path)
 }
 
+
+#' Load the generated spatial-reference intermediate
+#'
+#' Generates and saves the reference from configured shapefiles when the
+#' intermediate does not exist yet.
+#'
+#' @param config Dataset configuration.
+#' @return The spatial-reference data frame.
+#' @keywords internal
+getSpatialReference <- function(config) {
+    space_ref <- getIntermediateFile(config, "space_ref.rds")
+    if (is.null(space_ref)) {
+        space_ref <- deriveSpaceReference(config, save_intermediate = TRUE)
+    }
+    space_ref
+}
+
 #' Export flow indicators as JSON
 #'
 #' Converts the matrix column of a flow indicators dataset into a

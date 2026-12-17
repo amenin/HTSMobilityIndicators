@@ -35,9 +35,9 @@ run_pipeline <- function(
 ) {
 
     pipeline_steps <- c(
+        "build_spatial_reference",
         "clean",
         "derive",
-        "build_spatial_reference",
         "calculate_presence",
         "calculate_mobility",
         "calculate_flows",
@@ -68,9 +68,9 @@ run_pipeline <- function(
 
         switch(
             step,
+            build_spatial_reference = processSpatialPartitions(config),
             clean = cleanHTSFiles(config),
             derive = prepareDerivedDatasets(config),
-            build_spatial_reference = processSpatialPartitions(config),
             calculate_presence = run_presence_indicators(config),
             calculate_mobility = run_mobility_indicators(config),
             calculate_flows = run_flows_indicators(config),

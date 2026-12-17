@@ -11,10 +11,10 @@ processSpatialPartitions(config)
 output paths.}
 }
 \value{
-Processes and saves the spatial properties of all configured
-partitions as intermediate RDS files.
+Saves the spatial reference and indicator-partition areas as
+intermediate RDS files.
 }
 \description{
-Iterates over configured spatial layers, or legacy shapefile paths, and
-processes each layer individually.
+Derives the spatial reference from configured OD and DTIR layers, adding
+D30 and D10 when configured, then calculates areas for indicator partitions.
 }

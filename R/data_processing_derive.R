@@ -17,7 +17,7 @@ estimatePopulationBySpatialPartition <- function(config) {
         stop("Please check the prepare_data.R workflow.")
     }
 
-    space_ref <- loadReferenceFile(config, "space")
+    space_ref <- getSpatialReference(config)
 
     partitions <- getSpatialPartitions(config)
     for (partition in partitions) {
@@ -126,7 +126,7 @@ expandActivitiesToHourlyIntervals <- function(config){
             end = ifelse(dura > 1, start + 1, ifelse(dura == 0, end+1, end))) %>%
         select(select_vars()) 
 
-    space_ref <- loadReferenceFile(config, "space")
+    space_ref <- getSpatialReference(config)
     partitions <- getSpatialPartitions(config)
     for (partition in partitions) {
         data_df <- temp_df %>%
@@ -178,7 +178,7 @@ expandTripsToHourlyIntervals <- function(config, flows = FALSE) {
             end = start + 1) %>%
         select(select_vars(trajet = TRUE, flows = flows)) 
 
-    space_ref <- loadReferenceFile(config, "space")
+    space_ref <- getSpatialReference(config)
     partitions <- getSpatialPartitions(config)
     for (partition in partitions) {
         data_df <- temp_df %>%

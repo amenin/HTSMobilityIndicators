@@ -29,7 +29,6 @@ input_files:
 
 # Reference inputs must be CSV files. Names and locations are user-defined.
 reference_files:
-  space: "<path/to/spatial-reference.csv>"
   socio_demographics: "<path/to/socio-demographic-reference.csv>"
   activities: "<path/to/activity-reference.csv>"
   transport_modes: "<path/to/transport-mode-reference.csv>"
@@ -82,15 +81,32 @@ variables_mapping:
     bicycle: "<source_column>"
     car_driver: "<source_column>"
 
-# Spatial inputs must be .shp files. Paths and shapefile names are user-defined.
-# Keys are territorial partition identifiers and must match the CSV columns
-# in the spatial reference file. code/name are optional when those exact field
-# names already exist in the shapefile.
+# OD and DTIR are required. D30 and D10 may be added in hierarchy order.
+# The package derives the spatial-reference intermediate from these
+# shapefiles, so provide each source code and name column.
 spatial_layers:
-  "<PARTITION_ID>":
-    path: "<path/to/any-shapefile.shp>"
-    # code: "<source_code_column>"
-    # name: "<source_name_column>"
+  OD:
+    path: "<path/to/od.shp>"
+    code_column: "<source_code_column>"
+    name_column: "<source_name_column>"
+  DTIR:
+    path: "<path/to/dtir.shp>"
+    code_column: "<source_code_column>"
+    name_column: "<source_name_column>"
+  D30:
+    path: "<path/to/d30.shp>"
+    code_column: "<source_code_column>"
+    name_column: "<source_name_column>"
+  D10:
+    path: "<path/to/d10.shp>"
+    code_column: "<source_code_column>"
+    name_column: "<source_name_column>"
+
+# Choose which configured levels should be used for indicator calculations.
+indicators_spatial_partitions:
+  - "DTIR"
+  - "D30"
+  - "D10"
 
 
 

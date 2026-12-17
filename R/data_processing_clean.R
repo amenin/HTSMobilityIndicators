@@ -244,13 +244,30 @@ createHouseholdWeightReference <- function(household_data) {
 #'   with origin and destination expressed as pulling sectors.
 #' @keywords internal
 toPullingSectors <- function(data, config) {
-	space_ref <- loadReferenceFile(config, "space")
+	space_ref <- getSpatialReference(config) %>%
+        transmute(OD = as.character(OD), DTIR = as.character(DTIR)) %>%
+        distinct(OD, DTIR)
 
 	data %>%
 		mutate(
-            pulling_zone = getPullingSector(pulling_zone),
-			origin = getPullingSector(origin),
-			destination = getPullingSector(destination)
+            pulling_zone = plyr::mapvalues(
+                as.character(pulling_zone),
+                from = space_ref$OD,
+                to = space_ref$DTIR,
+                warn_missing = FALSE
+            ),
+			origin = plyr::mapvalues(
+                as.character(origin),
+                from = space_ref$OD,
+                to = space_ref$DTIR,
+                warn_missing = FALSE
+            ),
+			destination = plyr::mapvalues(
+                as.character(destination),
+                from = space_ref$OD,
+                to = space_ref$DTIR,
+                warn_missing = FALSE
+            )
 		) %>%
 		# Filter out trips going outside the studied territory
 		filter(

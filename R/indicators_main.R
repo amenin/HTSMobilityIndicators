@@ -49,7 +49,7 @@ readIntermediateFiles <- function(config, partition) {
 #' @keywords internal
 readReferenceFiles <- function(config) {
     list(
-        space = loadReferenceFile(config, "space") %>%
+        space = getSpatialReference(config) %>%
             mutate_all(as.numeric),
 
         activities = loadReferenceFile(config, "activities") %>%

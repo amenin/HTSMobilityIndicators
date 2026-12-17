@@ -22,7 +22,6 @@ input_files:
     - "data/input/lyon/original/lyon_2015_ori_tel_traj.sav"
 
 reference_files:
-  space: "data/config/lyon/space_ref.csv"
   socio_demographics: "data/config/lyon/semantic_ref.csv"
   activities: "data/config/lyon/activity_ref.csv"
   transport_modes: "data/config/lyon/modes_ref.csv"
@@ -79,15 +78,32 @@ variables_mapping:
     pts: P24
     regional_train: P24A
 
+# Source layers used to derive OD -> DTIR -> D30 -> D10 correspondence.
 spatial_layers:
+  OD:
+    path: "data/map/lyon/original/ESGT_AML2015_ZF_GT.shp"
+    code_column: "ZF2015_Nou"
+    name_column: "Lib_Zone_f"
+
   DTIR: 
-    path: "data/map/lyon/DTIR_sectors.shp"
+    path: "data/map/lyon/original/ESGT_AML2015_DTIR.shp"
+    code_column: "DTIR"
+    name_column: "Nom_DTIR"
   
   D30: 
-    path: "data/map/lyon/D30_sectors.shp"
+    path: "data/map/lyon/original/ESGT_AML2015_D58.shp"
+    code_column: "D58"
+    name_column: "Nom_D58"
 
   D10: 
-    path: "data/map/lyon/D10_sectors.shp"
+    path: "data/map/lyon/original/ESGT_AML2015_D12.shp"
+    code_column: "D12"
+    name_column: "Nom_D12"
+
+indicators_spatial_partitions:
+  - "DTIR"
+  - "D30"
+  - "D10"
 
 # Optional CRS used to calculate spatial areas. Defaults to EPSG:2154.
 # area_crs: 2154

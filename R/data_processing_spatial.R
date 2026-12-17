@@ -76,6 +76,133 @@ calculateSpatialAreas <- function(sf, crs = 2154) {
         select(code, name, sqm, sqkm)
 }
 
+#' Derive a spatial correspondence between adjacent hierarchy levels
+#'
+#' Returns the distinct code pairs for polygons that intersect.
+#'
+#' @param small_sf Lower-level spatial layer.
+#' @param large_sf Next higher-level spatial layer.
+#' @param small_code Code column in `small_sf`.
+#' @param large_code Code column in `large_sf`.
+#' @param crs Projected CRS used for the overlay.
+#'
+#' @return A data frame with `small_id` and `large_id` columns.
+#' @keywords internal
+deriveSpatialCorrespondence <- function(
+    small_sf,
+    large_sf,
+    small_code,
+    large_code,
+    crs = 2154
+) {
+    small_sf <- small_sf %>%
+        sf::st_transform(crs) %>%
+        sf::st_make_valid()
+    large_sf <- large_sf %>%
+        sf::st_transform(crs) %>%
+        sf::st_make_valid()
+
+    sf::st_intersection(
+        small_sf %>%
+            dplyr::select(dplyr::all_of(small_code)) %>%
+            dplyr::rename(small_id = dplyr::all_of(small_code)),
+        large_sf %>%
+            dplyr::select(dplyr::all_of(large_code)) %>%
+            dplyr::rename(large_id = dplyr::all_of(large_code))
+    ) %>%
+        sf::st_drop_geometry() %>%
+        dplyr::distinct() %>%
+        dplyr::mutate(
+            small_id = as.character(small_id),
+            large_id = as.character(large_id)
+        )
+}
+
+#' Build the spatial reference from configured hierarchy layers
+#'
+#' @param config Dataset configuration containing OD and DTIR layers, and
+#'   optionally D30 and D10 layers.
+#' @param save_intermediate Whether to save the generated reference as an
+#'   intermediate RDS file for downstream processing.
+#'
+#' @return A data frame with OD and DTIR codes and any configured higher-level codes.
+#' @export
+deriveSpaceReference <- function(config, save_intermediate = TRUE) {
+    hierarchy <- c("OD", "DTIR", "D30", "D10")
+    reference_layers <- config$spatial_layers
+    unknown_layers <- setdiff(names(reference_layers), hierarchy)
+    if (length(unknown_layers) > 0) {
+        stop(
+            "Unsupported spatial hierarchy layers: ",
+            paste(unknown_layers, collapse = ", "),
+            call. = FALSE
+        )
+    }
+    configured_hierarchy <- hierarchy[hierarchy %in% names(reference_layers)]
+    required_layers <- c("OD", "DTIR")
+    missing_layers <- setdiff(required_layers, configured_hierarchy)
+    if (length(missing_layers) > 0) {
+        stop(
+            "Cannot derive the space reference; OD and DTIR layers are required. Missing: ",
+            paste(missing_layers, collapse = ", "),
+            call. = FALSE
+        )
+    }
+
+    layers <- stats::setNames(lapply(configured_hierarchy, function(partition) {
+        layer <- reference_layers[[partition]]
+        if (is.null(layer$path) || is.null(layer$code_column) || is.null(layer$name_column)) {
+            stop(
+                "Spatial layer '", partition,
+                "' must configure 'code_column' and 'name_column'.",
+                call. = FALSE
+            )
+        }
+        if (!file.exists(layer$path)) {
+            stop("Shapefile not found: ", layer$path, call. = FALSE)
+        }
+        sf::st_read(layer$path, quiet = TRUE)
+    }), configured_hierarchy)
+
+    crs <- config$area_crs
+    if (is.null(crs)) crs <- 2154
+
+    get_code_column <- function(partition) reference_layers[[partition]]$code_column
+    derive_pair <- function(small_partition, large_partition) {
+        pair <- deriveSpatialCorrespondence(
+            layers[[small_partition]],
+            layers[[large_partition]],
+            get_code_column(small_partition),
+            get_code_column(large_partition),
+            crs
+        )
+        names(pair) <- c(small_partition, large_partition)
+        pair
+    }
+
+    space_ref <- derive_pair(configured_hierarchy[[1]], configured_hierarchy[[2]])
+    if (length(configured_hierarchy) > 2) {
+        for (i in seq.int(3, length(configured_hierarchy))) {
+            previous_partition <- configured_hierarchy[[i - 1]]
+            next_partition <- configured_hierarchy[[i]]
+            space_ref <- space_ref %>%
+                dplyr::inner_join(
+                    derive_pair(previous_partition, next_partition),
+                    by = previous_partition
+                )
+        }
+    }
+    space_ref <- space_ref %>%
+        dplyr::distinct() %>%
+        dplyr::select(dplyr::all_of(configured_hierarchy))
+
+    if (save_intermediate) {
+        saveIntermediateFile(space_ref, config, "space_ref")
+    }
+
+    space_ref
+}
+
 #' Process a spatial partition shapefile
 #'
 #' Loads a shapefile, repairs invalid geometries, calculates polygon
@@ -130,23 +257,19 @@ processSpatialPartition <- function(config, partition) {
 
 #' Process all configured spatial partitions
 #'
-#' Iterates over configured spatial layers, or legacy shapefile paths, and
-#' processes each layer individually.
+#' Derives the spatial reference from configured OD and DTIR layers, adding
+#' D30 and D10 when configured, then calculates areas for indicator partitions.
 #'
 #' @param config Configuration containing spatial layer definitions and
 #'   output paths.
 #'
-#' @return Processes and saves the spatial properties of all configured
-#'   partitions as intermediate RDS files.
+#' @return Saves the spatial reference and indicator-partition areas as
+#'   intermediate RDS files.
 #' @export
 processSpatialPartitions <- function(config) {
-  if (!is.null(config$spatial_layers)) {
-    for (partition in names(config$spatial_layers)) {
-      processSpatialPartition(config, partition)
-    }
-  } else {
-    for (partition_path in config$shapefile_paths) {
-      processSpatialPartition(config, partition_path)
-    }
+  deriveSpaceReference(config, save_intermediate = TRUE)
+
+  for (partition in getSpatialPartitions(config)) {
+    processSpatialPartition(config, partition)
   }
 }

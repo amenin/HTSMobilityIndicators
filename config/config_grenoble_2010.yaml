@@ -23,7 +23,6 @@ input_files:
 # These are user-provided configuration files specifying reference data
 # Location can be anywhere in the repository
 reference_files:
-  space: "data/config/grenoble/space_ref.csv"
   socio_demographics: "data/config/grenoble/semantic_ref.csv"
   activities: "data/config/grenoble/activity_ref.csv"
   transport_modes: "data/config/grenoble/modes_ref.csv"
@@ -90,16 +89,32 @@ variables_mapping:
   
 
 
-# Territorial partitions to process
+# Source layers used to derive OD -> DTIR -> D30 -> D10 correspondence.
 spatial_layers:
+  OD:
+    path: "data/map/grenoble/OD_sectors.shp"
+    code_column: "code"
+    name_column: "name"
+
   DTIR: 
     path: "data/map/grenoble/DTIR_sectors.shp"
+    code_column: "code"
+    name_column: "name"
     
   D30:
     path: "data/map/grenoble/D30_sectors.shp"
+    code_column: "code"
+    name_column: "name"
 
   D10:
     path: "data/map/grenoble/D10_sectors.shp"
+    code_column: "code"
+    name_column: "name"
+
+indicators_spatial_partitions:
+  - "DTIR"
+  - "D30"
+  - "D10"
 
 objects:
   - "trips"

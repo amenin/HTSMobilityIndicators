@@ -16,7 +16,7 @@
 #' @export
 run_processing <- function(config) {
 
-	message(paste("Processing territorial partitions:", length(config$partitions), "files"))
+	message(paste("Processing indicator spatial partitions:", length(getSpatialPartitions(config)), "files"))
 	processSpatialPartitions(config)
 
 	message("Cleaning input HTS files and creating intermediate RDS serializations.")

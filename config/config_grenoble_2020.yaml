@@ -14,7 +14,6 @@ input_files:
   legs: "data/input/grenoble_2020/08d_EMC2_GRG_2020_TRAJET_Dist2010_150421.csv"
 
 reference_files:
-  space: "data/config/grenoble_2020/space_ref.csv"
   socio_demographics: "data/config/grenoble_2020/semantic_ref_2020.csv"
   activities: "data/config/grenoble_2020/activity_ref_2020.csv"
   transport_modes: "data/config/grenoble_2020/modes_ref_2020.csv"
@@ -74,11 +73,32 @@ variables_mapping:
     coach: P24b
     regional_train: P24c
 
+# Source layers used to derive OD -> DTIR -> D30 -> D10 correspondence.
 spatial_layers:
+  OD:
+    path: "data/map/grenoble_2020/od_fines_2020_merged_colored.shp"
+    code_column: "od_fine"
+    name_column: "l_zf"
+
   DTIR: 
     path: "data/map/grenoble_2020/dtir_2020_emc2.shp"
-    code: "dtir"
-    name: "l_dtir"
+    code_column: "dtir"
+    name_column: "l_dtir"
+
+  D30:
+    path: "data/map/grenoble_2020/d30.shp"
+    code_column: "D30"
+    name_column: "Libelle__1"
+
+  D10:
+    path: "data/map/grenoble_2020/d10.shp"
+    code_column: "D10"
+    name_column: "Libelle_D1"
+
+indicators_spatial_partitions:
+  - "DTIR"
+  - "D30"
+  - "D10"
 
 objects:
   - "trips"

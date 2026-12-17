@@ -45,7 +45,9 @@ loadConfig <- function(config_path) {
 #'   \item Input file configurations (`trips`, `households`, `persons`,
 #'   `legs`).
 #'   \item Reference file configurations (`socio_demographics`,
-#'   `activities`, `modes`, `space`).
+#'   `activities`, `transport_modes`). Spatial reference data is derived
+#'   from the configured spatial layers.
+#'   \item Source spatial layers and indicator spatial partitions.
 #'   \item Variable mappings.
 #' }
 #'
@@ -54,7 +56,10 @@ loadConfig <- function(config_path) {
 validateConfig <- function(config) {
   
   # Check required top-level keys
-  required_keys <- c('dataset', 'data_path', 'input_files', 'reference_files', 'spatial_layers')
+  required_keys <- c(
+    'dataset', 'data_path', 'input_files', 'reference_files',
+    'spatial_layers', 'indicators_spatial_partitions'
+  )
   missing_keys <- setdiff(required_keys, names(config))
   if (length(missing_keys) > 0) {
     stop(paste("Missing configuration sections:", paste(missing_keys, collapse=", ")))
@@ -68,7 +73,7 @@ validateConfig <- function(config) {
 
     for (layer_name in layer_names) {
       layer <- config$spatial_layers[[layer_name]]
-      required_layer_fields <- c("path")
+      required_layer_fields <- c("path", "code_column", "name_column")
       missing_layer_fields <- setdiff(required_layer_fields, names(layer))
       if (length(missing_layer_fields) > 0) {
         stop(
@@ -77,6 +82,45 @@ validateConfig <- function(config) {
         )
       }
     }
+  }
+
+  required_spatial_hierarchy <- c("OD", "DTIR")
+  missing_spatial_layers <- setdiff(required_spatial_hierarchy, names(config$spatial_layers))
+  if (length(missing_spatial_layers) > 0) {
+    stop(
+      "The spatial hierarchy must include OD and DTIR. Missing: ",
+      paste(missing_spatial_layers, collapse = ", "),
+      call. = FALSE
+    )
+  }
+  unsupported_spatial_layers <- setdiff(
+    names(config$spatial_layers),
+    c("OD", "DTIR", "D30", "D10")
+  )
+  if (length(unsupported_spatial_layers) > 0) {
+    stop(
+      "Unsupported spatial hierarchy layers: ",
+      paste(unsupported_spatial_layers, collapse = ", "),
+      call. = FALSE
+    )
+  }
+
+  invalid_indicator_partitions <- setdiff(
+    config$indicators_spatial_partitions,
+    names(config$spatial_layers)
+  )
+  if (length(config$indicators_spatial_partitions) == 0) {
+    stop("Configure at least one indicators_spatial_partitions entry.", call. = FALSE)
+  }
+  if (length(invalid_indicator_partitions) > 0) {
+    stop(
+      "Unknown indicators_spatial_partitions: ",
+      paste(invalid_indicator_partitions, collapse = ", "),
+      call. = FALSE
+    )
+  }
+  if ("OD" %in% config$indicators_spatial_partitions) {
+    stop("OD is used to derive the spatial reference and cannot be an indicator partition.", call. = FALSE)
   }
   
   # Check required dataset identification fields
@@ -111,7 +155,7 @@ validateConfig <- function(config) {
   }
   
   # Check required reference files (variables_mapping is now in YAML config section)
-  required_refs <- c('socio_demographics', 'activities', 'transport_modes', "space")
+  required_refs <- c('socio_demographics', 'activities', 'transport_modes')
   missing_refs <- setdiff(required_refs, names(config$reference_files))
   if (length(missing_refs) > 0) {
     stop(paste("Missing reference file configurations:", paste(missing_refs, collapse=", ")))
@@ -132,7 +176,7 @@ validateConfig <- function(config) {
 
 validateReferenceFiles <- function(config) {
 
-    for (ref_type in names(config$reference_files)) {
+    for (ref_type in setdiff(names(config$reference_files), "space")) {
 
         file_path <- getReferenceFilePath(config, ref_type)
 
@@ -177,7 +221,9 @@ getExpectedReferenceColumns <- function(ref_type, config = NULL) {
         ),
         activities = mapping_columns,
         transport_modes = mapping_columns,
-        space = names(config$spatial_layers),
+        space = c("OD", "DTIR", "D30", "D10")[
+            c("OD", "DTIR", "D30", "D10") %in% names(config$spatial_layers)
+        ],
         stop("Unknown reference type: ", ref_type)
     )
 }
@@ -289,14 +335,14 @@ getSpatialLayerConfig <- function(config, partition) {
     return(list(
       partition = partition,
       path = layer$path,
-      code_column = layer$code,
-      name_column = layer$name,
+      code_column = layer$code_column,
+      name_column = layer$name_column,
       output_name = paste0(partition, "_sectors")
     ))
 }
 
 getSpatialPartitions <- function(config) {
-  names(config$spatial_layers)
+  config$indicators_spatial_partitions
 }
 
 #' Get variable mappings from the configuration

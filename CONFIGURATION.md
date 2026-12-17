@@ -106,7 +106,6 @@ They are configured through the `reference_files` section:
 
 ```yaml
 reference_files:
-  space: "data/config/grenoble/space_ref.csv"
   socio_demographics: "data/config/grenoble/semantic_ref.csv"
   activities: "data/config/grenoble/activity_ref.csv"
   transport_modes: "data/config/grenoble/modes_ref.csv"
@@ -147,35 +146,31 @@ The activity and transport mode reference files each contain two columns:
 
 These names are required by the current configuration validator.
 
-### 4.2 Spatial reference file
+### 4.2 Spatial reference
 
-The spatial reference file (`space_ref.csv`) follows a different structure.
-
-Each column represents a territorial partition. Column names must correspond to the spatial layer identifiers declared in `spatial_layers`.
-
-For example:
+The package derives the spatial reference from the configured source shapefiles. OD and DTIR are required; D30 and D10 are optional. Provide the source code and name columns for each configured layer:
 
 ```yaml
 spatial_layers:
-  D10:
-    path: "data/map/grenoble/D10_sectors.shp"
-  D30:
-    path: "data/map/grenoble/D30_sectors.shp"
+  OD:
+    path: "data/map/example/od.shp"
+    code_column: "OD_CODE"
+    name_column: "OD_NAME"
   DTIR:
-    path: "data/map/grenoble/DTIR_sectors.shp"
+    path: "data/map/example/dtir.shp"
+    code_column: "DTIR_CODE"
+    name_column: "DTIR_NAME"
+  D30:
+    path: "data/map/example/d30.shp"
+    code_column: "D30_CODE"
+    name_column: "D30_NAME"
+  D10:
+    path: "data/map/example/d10.shp"
+    code_column: "D10_CODE"
+    name_column: "D10_NAME"
 ```
 
-The corresponding `space_ref.csv` could contain:
-
-| D10 | D30 | DTIR |
-| --- | --- | ---- |
-| 101 | 10  | 1    |
-| 102 | 10  | 1    |
-| 201 | 20  | 2    |
-
-Each row represents a spatial unit and its corresponding identifiers at the different territorial levels.
-
-The spatial reference file must contain a column for every partition declared in `spatial_layers`.
+The package overlays configured adjacent layers in the fixed hierarchy `OD -> DTIR -> D30 -> D10` and saves those code mappings as the `space_ref.rds` intermediate. The intermediate contains only the configured levels. No spatial-reference file path is required in `reference_files`.
 
 ### 4.3 Reference file requirements
 
@@ -186,9 +181,9 @@ The package expects the following formats:
 | `semantic_ref.csv` | `variable`, `original_value`, `mapped_value` |
 | `activity_ref.csv` | `code`, `value`                                |
 | `modes_ref.csv`    | `code`, `value`                                |
-| `space_ref.csv`    | One column per spatial partition                   |
+| Generated `space_ref.rds` | `OD`, `DTIR`, and any configured `D30`/`D10` levels (saved as an intermediate) |
 
-Column names are fixed and must match the expected format. Reference files should be adapted to this structure before running the processing pipeline.
+Column names for these user-provided references are fixed and must match the expected format. The spatial reference is generated automatically from `spatial_layers`.
 
 ## 5. Variable mapping
 
@@ -337,36 +332,49 @@ The available transport modes and their corresponding source variables may diffe
 
 ### 5.4 Pulling sector identifier
 
-The pipeline assumes that the `pulling_zone` variable contains a six-digit identifier, where the first three digits represent the pulling sector. A substring is automatically extracted from this variable to obtain the pulling sector code.
-
-**Important:** Ensure that the original survey variable follows this six-digit structure. If its format differs, the resulting pulling sector identifiers may be incorrect.
+The pipeline maps `pulling_zone`, trip `origin`, and `destination` codes through the generated spatial reference. Their source values must match the configured OD codes. This avoids relying on fixed-width substring rules and keeps the source-to-DTIR mapping with the configured shapefiles.
 
 ## 6. Spatial configuration
 
 ### 6.1 Spatial layers
 
-```yaml
-spatial_layers:
-  DTIR:
-    path: "data/map/grenoble_2020/dtir_2020_emc2.shp"
-    code: "dtir"
-    name: "l_dtir"
-```
-
-`spatial_layers` maps each territorial partition identifier to its spatial data source. Each entry is a mapping with a required `path` and optional `code` and `name` fields:
+`spatial_layers` configures source shapefiles for the hierarchy `OD`, `DTIR`, `D30`, `D10`. OD and DTIR are required; D30 and D10 are optional. Every configured layer requires `path`, `code_column` and `name_column`:
 
 - `path`: Path to the spatial file, relative to the project root.
-- `code`: Name of the column containing the spatial unit code, when it cannot be inferred from the file.
-- `name`: Name of the column containing the spatial unit name, when it cannot be inferred from the file.
+- `code_column`: Source column containing the spatial unit code.
+- `name_column`: Source column containing the spatial unit name.
 
-The mapping key (for example, `DTIR`) identifies the territorial partition. The spatial path must point to a shapefile (`.shp`); its name and location are unrestricted. If the spatial file already has columns named `code` and `name`, these fields do not need to be specified in the YAML. Otherwise, set them to the corresponding column names in the file. The spatial datasets and partition keys should match the geographical levels available for the study area.
+The mapping key identifies the partition. Paths must point to shapefiles, and the configured columns must exist in their respective files. During spatial processing, the package overlays configured adjacent layers and saves their code mapping as the `space_ref.rds` intermediate. No spatial-reference path is needed in `reference_files`.
+
+`indicators_spatial_partitions` selects which configured levels receive area processing and are used for indicators. OD is the source level for the correspondence and is not an indicator level:
+
+```yaml
+indicators_spatial_partitions:
+  - "DTIR"
+  - "D30"
+  - "D10"
+```
 
 Spatial layers are transformed to `area_crs` before polygon areas are calculated. The resulting areas are stored in square meters and square kilometers. EPSG:2154 (Lambert-93) is the default and is suitable for metropolitan France. For other regions, set `area_crs` to an appropriate projected CRS so area calculations use a suitable map projection. It is an optional top-level setting, as shown here:
 
 ```yaml
 spatial_layers:
+  OD:
+    path: "data/map/<study-area>/od.shp"
+    code_column: "OD_CODE"
+    name_column: "OD_NAME"
   DTIR:
     path: "data/map/<study-area>/dtir.shp"
+    code_column: "DTIR_CODE"
+    name_column: "DTIR_NAME"
+  D30:
+    path: "data/map/<study-area>/d30.shp"
+    code_column: "D30_CODE"
+    name_column: "D30_NAME"
+  D10:
+    path: "data/map/<study-area>/d10.shp"
+    code_column: "D10_CODE"
+    name_column: "D10_NAME"
 
 # Optional CRS used to calculate spatial areas. Defaults to EPSG:2154.
 # area_crs: 2154
@@ -374,19 +382,29 @@ spatial_layers:
 
 Remove the comment marker and set the CRS code to override the default.
 
-For example, the Grenoble 2010 configuration defines three layers and relies on the default `code` and `name` column names:
+For example, the Grenoble 2010 configuration defines all four hierarchy layers and their source columns:
 
 ```yaml
 spatial_layers:
+  OD:
+    path: "data/map/grenoble/OD_sectors.shp"
+    code_column: "code"
+    name_column: "name"
   DTIR:
     path: "data/map/grenoble/DTIR_sectors.shp"
+    code_column: "code"
+    name_column: "name"
   D30:
     path: "data/map/grenoble/D30_sectors.shp"
+    code_column: "code"
+    name_column: "name"
   D10:
     path: "data/map/grenoble/D10_sectors.shp"
+    code_column: "code"
+    name_column: "name"
 ```
 
-The Grenoble 2020 configuration specifies `code` and `name` explicitly for its `DTIR` layer because its source columns are named `dtir` and `l_dtir`.
+The Grenoble 2020 and Lyon configurations likewise name source columns explicitly because their shapefiles use dataset-specific field names.
 
 ## 7. Objects to process
 
@@ -416,7 +434,8 @@ When configuring a new HTS dataset, the following elements generally need to be 
 | `input_files`       | Paths to the survey files.                                            |
 | `reference_files`   | Reference files corresponding to the new survey.                      |
 | `variables_mapping` | Correspondence between original survey columns and package variables. |
-| `spatial_layers`    | Spatial files, partition identifiers, and optional code/name columns. |
+| `spatial_layers`    | Source shapefiles with `code_column` and `name_column` settings. |
+| `indicators_spatial_partitions` | Configured levels used for area processing and indicators. |
 
 The main challenge when reusing the package is usually adapting the variable mappings and reference files, since survey questionnaires, coding schemes and territorial definitions can differ between geographical areas.
 
