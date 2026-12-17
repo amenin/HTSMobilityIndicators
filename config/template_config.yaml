@@ -1,0 +1,99 @@
+# Template configuration for a Household Travel Survey dataset.
+# Replace every placeholder path and source column with values for your survey.
+# File paths may be absolute or relative to the project working directory;
+# file and directory names are user-defined.
+
+dataset:
+  name: "<Study area> HTS"
+  description: "Household Travel Survey - <study area>"
+  year: "<survey year>"
+  # Optional. When omitted, name and year are used to generate the dataset ID.
+  # custom_id: "<dataset_id>"
+
+# Root directory for generated intermediate and output data.
+data_path: "data/"
+
+# Input paths can point anywhere and files can have different names/formats.
+# Supported by the reader: .csv, .sav (SPSS), .rds, and Excel (.xls/.xlsx).
+# Excel files are read from their first worksheet.
+# Use one path or a list of paths per input type. Lists are appended row-wise.
+input_files:
+  trips: "<path/to/trip-file.csv>"
+  households: "<path/to/household-file.sav>"
+  persons: "<path/to/person-file.csv>"
+  legs: "<path/to/leg-file.xls>"
+  # Example for multiple files of the same type:
+  # trips:
+  #   - "<path/to/trip-file-part-1.csv>"
+  #   - "<another/path/trip-file-part-2.sav>"
+
+# Reference inputs must be CSV files. Names and locations are user-defined.
+reference_files:
+  space: "<path/to/spatial-reference.csv>"
+  socio_demographics: "<path/to/socio-demographic-reference.csv>"
+  activities: "<path/to/activity-reference.csv>"
+  transport_modes: "<path/to/transport-mode-reference.csv>"
+
+# Map internal variable names to column names in the corresponding input file.
+# Structured mappings are supported for fields such as combined HHMM times.
+variables_mapping:
+  households:
+    pulling_zone: "<source_column>"
+    sample: "<source_column>"
+    household_weight: "<source_column>"
+
+  persons:
+    pulling_zone: "<source_column>"
+    sample: "<source_column>"
+    person: "<source_column>"
+    moving_state: "<source_column>"
+
+  trips:
+    pulling_zone: "<source_column>"
+    sample: "<source_column>"
+    person: "<source_column>"
+    trip_nb: "<source_column>"
+    origin: "<source_column>"
+    destination: "<source_column>"
+    depart_hour:
+      column: "<source_column>"
+      format: HHMM
+    arrival_hour:
+      column: "<source_column>"
+      format: HHMM
+    depart_purpose: "<source_column>"
+    arrival_purpose: "<source_column>"
+
+  legs:
+    pulling_zone: "<source_column>"
+    sample: "<source_column>"
+    person: "<source_column>"
+    trip_nb: "<source_column>"
+    leg_nb: "<source_column>"
+    transport_mode: "<source_column>"
+
+  socio_demographics:
+    sex: "<source_column>"
+    age: "<source_column>"
+    occupation: "<source_column>"
+    profession: "<source_column>"
+
+  transport_mode_use_frequency:
+    bicycle: "<source_column>"
+    car_driver: "<source_column>"
+
+# Spatial inputs must be .shp files. Paths and shapefile names are user-defined.
+# Keys are territorial partition identifiers and must match the CSV columns
+# in the spatial reference file. code/name are optional when those exact field
+# names already exist in the shapefile.
+spatial_layers:
+  "<PARTITION_ID>":
+    path: "<path/to/any-shapefile.shp>"
+    # code: "<source_code_column>"
+    # name: "<source_name_column>"
+
+
+
+objects:
+  - "trips"
+  - "movers"

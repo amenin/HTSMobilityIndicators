@@ -191,7 +191,7 @@ saveIntermediateFile <- function(
     data, 
     config, 
     filename, 
-    csv = TRUE
+    csv = TRUE #TODO: change this before publishing
 ) {
     message("Saving ", filename, " data...")
 
@@ -236,6 +236,8 @@ readFile <- function(file_path) {
                 delim = detectCsvDelimiter(file_path),
                 show_col_types = FALSE
             ),
+            xls = readxl::read_excel(file_path),
+            xlsx = readxl::read_excel(file_path),
             rds = readRDS(file_path),
             stop("Unsupported file format: .", extension, call. = FALSE)
         ),

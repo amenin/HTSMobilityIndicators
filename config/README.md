@@ -1,6 +1,6 @@
 # Configuring a Household Travel Survey Dataset
 
-This document explains how to configure the `HTSMobilityIndicators` package for a Household Travel Survey (HTS). The Grenoble configuration (`config_grenoble.yaml`) is used as a running example.
+This document explains how to configure the `HTSMobilityIndicators` package for a Household Travel Survey (HTS). The example configurations in this directory cover Grenoble 2010, Grenoble 2020, and Lyon 2015. Use [`template_config.yaml`](config.yaml) as a starting template.
 
 To process another survey, create a new YAML configuration file and adapt the dataset metadata, file paths, variable mappings, reference data, and spatial partitions to the new dataset.
 
@@ -80,7 +80,21 @@ The configuration currently distinguishes four types of input data:
 - `persons`: Individual-level information.
 - `legs`: Information about the different legs composing a trip.
 
-Each entry specifies the complete file path, relative to the project root. The `paths.input` parameter is retained for compatibility, but input files are configured independently through `input_files`.
+Each entry specifies either one file path or a YAML list of file paths. File names and locations are unrestricted; paths can be absolute or relative to the working directory. Input formats supported by the reader are CSV (`.csv`), SPSS (`.sav`), RDS (`.rds`), and Excel (`.xls`, `.xlsx`). Excel files are read from their first worksheet. When a type has multiple files, the pipeline reads them and appends their rows into one dataset for that type. For example, separate survey samples or collection modes can be listed under the same type:
+
+```yaml
+input_files:
+  trips:
+    - "data/input/survey/trips_household.sav"
+    - "data/input/survey/trips_phone.sav"
+  households:
+    - "data/input/survey/households_household.sav"
+    - "data/input/survey/households_phone.sav"
+  persons: "data/input/survey/persons.sav"
+  legs: "data/input/survey/legs.sav"
+```
+
+All four types are required by the current validator. Files grouped under one type should represent compatible records with the same meaning. The loader warns when files have missing or additional columns; row binding retains the combined columns and fills absent values with missing values. It stops if a shared column has incompatible data types. The `paths.input` parameter is retained for compatibility, but input files are configured independently through `input_files`.
 
 When configuring another survey, adapt these paths and ensure that the files contain the information required by the processing pipeline.
 
@@ -98,17 +112,11 @@ reference_files:
   transport_modes: "data/config/grenoble/modes_ref.csv"
 ```
 
-All paths are relative to the project root.
+Reference files must be CSV files (`.csv`). File names and locations are unrestricted; paths can be absolute or relative to the working directory.
 
 ### 4.1 Socio-demographic, activity and transport mode references
 
-The following reference files use the same CSV structure:
-
-- `socio_demographics`
-- `activities`
-- `transport_modes`
-
-Each file must contain three columns:
+These CSV reference files use two different structures. The `socio_demographics` file must contain three columns:
 
 | Column             | Description                                                    |
 | ------------------ | -------------------------------------------------------------- |
@@ -130,21 +138,31 @@ The `variable` column identifies which variable is being mapped, allowing severa
 
 The `original_value` column contains the codes or values found in the original survey, while `mapped_value` contains the corresponding standardized values used by the package.
 
-The same three-column structure applies to activity and transport mode reference files.
+The activity and transport mode reference files each contain two columns:
+
+| Column    | Description                                    |
+| --------- | ---------------------------------------------- |
+| `code`  | Original survey code.                          |
+| `value` | Standardized activity or transport mode value. |
+
+These names are required by the current configuration validator.
 
 ### 4.2 Spatial reference file
 
 The spatial reference file (`space_ref.csv`) follows a different structure.
 
-Each column represents a territorial partition. Column names must correspond to the spatial partition identifiers declared in `spatial_partitions`.
+Each column represents a territorial partition. Column names must correspond to the spatial layer identifiers declared in `spatial_layers`.
 
 For example:
 
 ```yaml
-spatial_partitions:
-  - "D10"
-  - "D30"
-  - "DTIR"
+spatial_layers:
+  D10:
+    path: "data/map/grenoble/D10_sectors.shp"
+  D30:
+    path: "data/map/grenoble/D30_sectors.shp"
+  DTIR:
+    path: "data/map/grenoble/DTIR_sectors.shp"
 ```
 
 The corresponding `space_ref.csv` could contain:
@@ -157,7 +175,7 @@ The corresponding `space_ref.csv` could contain:
 
 Each row represents a spatial unit and its corresponding identifiers at the different territorial levels.
 
-The spatial reference file must contain a column for every partition declared in `spatial_partitions`.
+The spatial reference file must contain a column for every partition declared in `spatial_layers`.
 
 ### 4.3 Reference file requirements
 
@@ -166,8 +184,8 @@ The package expects the following formats:
 | Reference file       | Required structure                                 |
 | -------------------- | -------------------------------------------------- |
 | `semantic_ref.csv` | `variable`, `original_value`, `mapped_value` |
-| `activity_ref.csv` | `variable`, `original_value`, `mapped_value` |
-| `modes_ref.csv`    | `variable`, `original_value`, `mapped_value` |
+| `activity_ref.csv` | `code`, `value`                                |
+| `modes_ref.csv`    | `code`, `value`                                |
 | `space_ref.csv`    | One column per spatial partition                   |
 
 Column names are fixed and must match the expected format. Reference files should be adapted to this structure before running the processing pipeline.
@@ -317,38 +335,58 @@ transport_mode_use_frequency:
 
 The available transport modes and their corresponding source variables may differ between surveys.
 
+### 5.4 Pulling sector identifier
+
+The pipeline assumes that the `pulling_zone` variable contains a six-digit identifier, where the first three digits represent the pulling sector. A substring is automatically extracted from this variable to obtain the pulling sector code.
+
+**Important:** Ensure that the original survey variable follows this six-digit structure. If its format differs, the resulting pulling sector identifiers may be incorrect.
+
 ## 6. Spatial configuration
 
-### 6.1 Shapefile paths
+### 6.1 Spatial layers
 
 ```yaml
-shapefile_paths:
-  - "data/map/grenoble/OD_sectors.shp"
-  - "data/map/grenoble/DTIR_sectors.shp"
-  - "data/map/grenoble/D30_sectors.shp"
-  - "data/map/grenoble/D10_sectors.shp"
+spatial_layers:
+  DTIR:
+    path: "data/map/grenoble_2020/dtir_2020_emc2.shp"
+    code: "dtir"
+    name: "l_dtir"
 ```
 
-Lists the spatial datasets used to construct the spatial reference data and support spatial indicator calculations.
+`spatial_layers` maps each territorial partition identifier to its spatial data source. Each entry is a mapping with a required `path` and optional `code` and `name` fields:
 
-Each entry points to a shapefile, with its path relative to the project root.
+- `path`: Path to the spatial file, relative to the project root.
+- `code`: Name of the column containing the spatial unit code, when it cannot be inferred from the file.
+- `name`: Name of the column containing the spatial unit name, when it cannot be inferred from the file.
 
-The spatial datasets must be adapted to the geographical partitions available for the new study area.
+The mapping key (for example, `DTIR`) identifies the territorial partition. The spatial path must point to a shapefile (`.shp`); its name and location are unrestricted. If the spatial file already has columns named `code` and `name`, these fields do not need to be specified in the YAML. Otherwise, set them to the corresponding column names in the file. The spatial datasets and partition keys should match the geographical levels available for the study area.
 
-### 6.2 Spatial partitions
+Spatial layers are transformed to `area_crs` before polygon areas are calculated. The resulting areas are stored in square meters and square kilometers. EPSG:2154 (Lambert-93) is the default and is suitable for metropolitan France. For other regions, set `area_crs` to an appropriate projected CRS so area calculations use a suitable map projection. It is an optional top-level setting, as shown here:
 
 ```yaml
-spatial_partitions:
-  - "D10"
-  - "D30"
-  - "DTIR"
+spatial_layers:
+  DTIR:
+    path: "data/map/<study-area>/dtir.shp"
+
+# Optional CRS used to calculate spatial areas. Defaults to EPSG:2154.
+# area_crs: 2154
 ```
 
-Defines the territorial partitions considered by the processing pipeline.
+Remove the comment marker and set the CRS code to override the default.
 
-These identifiers must correspond to the spatial partition names recognized by the package and associated with the configured spatial data.
+For example, the Grenoble 2010 configuration defines three layers and relies on the default `code` and `name` column names:
 
-The list determines which territorial levels are processed.
+```yaml
+spatial_layers:
+  DTIR:
+    path: "data/map/grenoble/DTIR_sectors.shp"
+  D30:
+    path: "data/map/grenoble/D30_sectors.shp"
+  D10:
+    path: "data/map/grenoble/D10_sectors.shp"
+```
+
+The Grenoble 2020 configuration specifies `code` and `name` explicitly for its `DTIR` layer because its source columns are named `dtir` and `l_dtir`.
 
 ## 7. Objects to process
 
@@ -371,15 +409,14 @@ The available values depend on the analytical capabilities implemented by the pa
 
 When configuring a new HTS dataset, the following elements generally need to be reviewed:
 
-| Configuration section  | Adaptation required                                                   |
-| ---------------------- | --------------------------------------------------------------------- |
-| `dataset`            | Dataset name, description and study area.                             |
-| `paths`              | Directory organization, if different.                                 |
-| `input_files`        | Paths to the survey files.                                            |
-| `reference_files`    | Reference files corresponding to the new survey.                      |
-| `variables_mapping`  | Correspondence between original survey columns and package variables. |
-| `shapefile_paths`    | Spatial datasets available for the study area.                        |
-| `spatial_partitions` | Territorial levels to process.                                        |
+| Configuration section | Adaptation required                                                   |
+| --------------------- | --------------------------------------------------------------------- |
+| `dataset`           | Dataset name, description and study area.                             |
+| `data_path`         | Root directory for generated intermediate and output data.            |
+| `input_files`       | Paths to the survey files.                                            |
+| `reference_files`   | Reference files corresponding to the new survey.                      |
+| `variables_mapping` | Correspondence between original survey columns and package variables. |
+| `spatial_layers`    | Spatial files, partition identifiers, and optional code/name columns. |
 
 The main challenge when reusing the package is usually adapting the variable mappings and reference files, since survey questionnaires, coding schemes and territorial definitions can differ between geographical areas.
 

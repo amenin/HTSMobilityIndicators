@@ -1,0 +1,98 @@
+# Grenoble HTS 2020 dataset configuration
+
+dataset:
+  name: "Lyon HTS"
+  description: "Enquête mobilité - Lyon, 2015"
+  year: "2015"
+
+data_path: "data/"
+
+input_files:
+  trips: 
+    - "data/input/lyon/original/lyon_2015_ori_faf_depl.sav"
+    - "data/input/lyon/original/lyon_2015_ori_tel_depl.sav"
+  households: 
+    - "data/input/lyon/original/lyon_2015_ori_faf_men.sav"
+    - "data/input/lyon/original/lyon_2015_ori_tel_men.sav"
+  persons: 
+    - "data/input/lyon/original/lyon_2015_ori_faf_pers.sav"
+    - "data/input/lyon/original/lyon_2015_ori_tel_pers.sav"
+  legs: 
+    - "data/input/lyon/original/lyon_2015_ori_faf_traj.sav"
+    - "data/input/lyon/original/lyon_2015_ori_tel_traj.sav"
+
+reference_files:
+  space: "data/config/lyon/space_ref.csv"
+  socio_demographics: "data/config/lyon/semantic_ref.csv"
+  activities: "data/config/lyon/activity_ref.csv"
+  transport_modes: "data/config/lyon/modes_ref.csv"
+
+# Source variables in the Grenoble 2020 CSV exports.
+# Identifiers and sampling fields are repeated across the survey tables.
+variables_mapping:
+  households:
+    pulling_zone: ZFM
+    sample: ECH
+    household_weight: COEM
+
+  persons:
+    pulling_zone: ZFP
+    sample: ECH
+    person: PER
+    moving_state: P25
+
+  trips:
+    pulling_zone: ZFD
+    sample: ECH
+    person: PER
+    trip_nb: NDEP
+    origin: D3
+    destination: D7
+    depart_hour:
+      column: D4
+      format: HHMM
+    arrival_hour:
+      column: D8
+      format: HHMM
+    depart_purpose: D2A
+    arrival_purpose: D5A
+
+  legs:
+    pulling_zone: ZFT
+    sample: ECH
+    person: PER
+    trip_nb: NDEP
+    leg_nb: T1
+    transport_mode: T3
+
+  socio_demographics:
+    sex: P2
+    age: P4
+    occupation: P9
+    profession: P11
+
+  transport_mode_use_frequency:
+    bicycle: P20
+    motorbike: P21
+    car_driver: P22
+    car_passenger: P23
+    pts: P24
+    regional_train: P24A
+
+spatial_layers:
+  DTIR: 
+    path: "data/map/lyon/DTIR_sectors.shp"
+  
+  D30: 
+    path: "data/map/lyon/D30_sectors.shp"
+
+  D10: 
+    path: "data/map/lyon/D10_sectors.shp"
+
+# Optional CRS used to calculate spatial areas. Defaults to EPSG:2154.
+# area_crs: 2154
+
+
+objects:
+  - "trips"
+  - "movers"
