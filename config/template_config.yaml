@@ -29,9 +29,15 @@ input_files:
 
 # Reference inputs must be CSV files. Names and locations are user-defined.
 reference_files:
-  socio_demographics: "<path/to/socio-demographic-reference.csv>"
-  activities: "<path/to/activity-reference.csv>"
-  transport_modes: "<path/to/transport-mode-reference.csv>"
+  socio_demographics:
+    path: "<path/to/socio-demographic-reference.csv>"
+    column: mapped_value
+  activities:
+    path: "<path/to/activity-reference.csv>"
+    column: value
+  transport_modes:
+    path: "<path/to/transport-mode-reference.csv>"
+    column: value
 
 # Map internal variable names to column names in the corresponding input file.
 variables_mapping:

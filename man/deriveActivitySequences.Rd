@@ -16,6 +16,11 @@ activity labels and temporal boundaries.
 \description{
 Converts trip records into activity sequences, representing each
 person's successive stays by their spatial location, activity
-and start and end times expressed in minutes from the beginning
-of the survey day.
+and start and end times expressed as minutes after midnight,
+bounded to the 04:00-28:00 survey day.
+}
+\details{
+The 04:00-28:00 bounds are 240 and 1,680 minutes after midnight. An
+activity or trip interval crossing either boundary is clipped to that
+boundary in the sequence output.
 }

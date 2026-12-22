@@ -38,7 +38,7 @@ reference:
     desc: "Deriving hourly records, activity sequences and analytical datasets."
     contents:
       - prepareDerivedDatasets
-      - addInitialHomeActivities
+      - completeTripsWithHomeActivities
       - expandActivitiesToHourlyIntervals
       - expandTripsToHourlyIntervals
       - deriveActivitySequences

@@ -19,3 +19,11 @@ identifiers, adding household weights, mapping reference values and
 preparing the trips, persons and legs datasets. Saves intermediate
 datasets and combines trips with their corresponding transport legs.
 }
+\details{
+Trips are retained when their arrival follows departure and their interval
+overlaps the 04:00-28:00 survey day. Their recorded times are preserved in the
+cleaned trip data; downstream derivations clip intervals to the survey-day
+bounds. Trips wholly outside the time window or with arrival before
+departure are removed. A separate spatial filter removes trips whose
+origin or destination is outside the configured territory.
+}

@@ -1,0 +1,56 @@
+variable,original_value,desc_original,mapped_value
+P2,1,Masculin,male
+P2,2,Féminin,female
+P7,1,Travail à plein temps,full-time job
+P7,2,Travail à temps partiel,part-time job
+P7,3,"Formation en alternance (apprentissage, professionnalisation), stage.",internship
+P7,4,Étudiant,university student
+P7,5,Scolaire jusqu’au BAC,school student
+P7,6,Chômeur et/ou recherche un emploi,unemployed
+P7,7,Retraité,retired
+P7,8,Reste au foyer,stay at home
+P7,9,Autre,other
+P9,1,Agriculteur,farmer
+P9,2,"Artisan, commerçant, chef d'entreprise","craftperson, trader, manager"
+P9,3,Cadre et profession intellectelle supérieure,professionals
+P9,4,Profession intermédiaire,intermediate professions
+P9,5,Employé,employed
+P9,6,Ouvrier,worker
+P9,7,"Elève, étudiant",unemployed
+P9,8,Chômeur n’ayant jamais travaillé,unemployed
+P9,9,Autre inactif n’ayant jamais travaillé,unemployed
+P20,1,Plusieurs jours par semaine,twice-week
+P20,2,Plusieurs jours par mois,twice-month
+P20,3,Occasionnellement,rarely
+P20,4,Jamais,never
+P20,5,Tous les jours,everyday
+P21,1,Plusieurs jours par semaine,twice-week
+P21,2,Plusieurs jours par mois,twice-month
+P21,3,Occasionnellement,rarely
+P21,4,Jamais,never
+P21,5,Tous les jours,everyday
+P23,1,Plusieurs jours par semaine,twice-week
+P23,2,Plusieurs jours par mois,twice-month
+P23,3,Occasionnellement,rarely
+P23,4,Jamais,never
+P23,5,Tous les jours,everyday
+PL22,1,Plusieurs jours par semaine,twice-week
+PL22,2,Plusieurs jours par mois,twice-month
+PL22,3,Occasionnellement,rarely
+PL22,4,Jamais,never
+PL22,5,Tous les jours,everyday
+P25,1,Plusieurs jours par semaine,twice-week
+P25,2,Plusieurs jours par mois,twice-month
+P25,3,Occasionnellement,rarely
+P25,4,Jamais,never
+P25,5,Tous les jours,everyday
+PL26,1,Plusieurs jours par semaine,twice-week
+PL26,2,Plusieurs jours par mois,twice-month
+PL26,3,Occasionnellement,rarely
+PL26,4,Jamais,never
+PL26,5,Tous les jours,everyday
+PL27,1,Plusieurs jours par semaine,twice-week
+PL27,2,Plusieurs jours par mois,twice-month
+PL27,3,Occasionnellement,rarely
+PL27,4,Jamais,never
+PL27,5,Tous les jours,everyday

@@ -80,6 +80,8 @@ The configuration describes dataset metadata, input files, reference files, vari
 
 The configuration guide covers multiple input files per type, reference file schemas, shared `variable_formats` such as regex extraction and HHMM time conversion, the spatial hierarchy, and the optional `area_crs` setting used for polygon area calculations. Input survey data, reference files, and shapefiles must be provided separately.
 
+See [MODELING_DECISIONS.md](MODELING_DECISIONS.md) for the package-wide choices that shape how indicators are calculated.
+
 ### Run the pipeline
 
 The pipeline can be executed from the repository root using:

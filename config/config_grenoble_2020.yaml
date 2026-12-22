@@ -14,9 +14,15 @@ input_files:
   legs: "data/input/grenoble_2020/08d_EMC2_GRG_2020_TRAJET_Dist2010_150421.csv"
 
 reference_files:
-  socio_demographics: "data/config/grenoble_2020/semantic_ref_2020.csv"
-  activities: "data/config/grenoble_2020/activity_ref_2020.csv"
-  transport_modes: "data/config/grenoble_2020/modes_ref_2020.csv"
+  socio_demographics:
+    path: "data/config/grenoble_2020/semantic_ref_2020.csv"
+    column: mapped_value
+  activities:
+    path: "data/config/grenoble_2020/activity_ref_2020.csv"
+    column: group_7
+  transport_modes:
+    path: "data/config/grenoble_2020/modes_ref_2020.csv"
+    column: group_5
 
 # Source variables in the Grenoble 2020 CSV exports.
 # Identifiers and sampling fields are repeated across the survey tables.

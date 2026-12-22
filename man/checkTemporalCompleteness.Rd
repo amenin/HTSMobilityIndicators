@@ -8,7 +8,7 @@ checkTemporalCompleteness(
   data,
   category_col = NULL,
   sector_col = "destination",
-  expected_hours = 4:28
+  expected_hours = 4:27
 )
 }
 \arguments{
@@ -19,7 +19,8 @@ checkTemporalCompleteness(
 \item{sector_col}{Character string specifying the spatial sector column.}
 
 \item{expected_hours}{Numeric vector containing the expected hourly
-interval start values. Defaults to hours 4 through 28.}
+interval start values. Defaults to hours 4 through 27, covering the
+24-hour survey day from 04:00 to 28:00.}
 }
 \value{
 A logical value: \code{TRUE} if all expected intervals are present for

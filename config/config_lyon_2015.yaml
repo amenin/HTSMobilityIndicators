@@ -22,9 +22,15 @@ input_files:
     - "data/input/lyon/original/lyon_2015_ori_tel_traj.sav"
 
 reference_files:
-  socio_demographics: "data/config/lyon/semantic_ref.csv"
-  activities: "data/config/lyon/activity_ref.csv"
-  transport_modes: "data/config/lyon/modes_ref.csv"
+  socio_demographics:
+    path: "data/config/lyon/semantic_ref.csv"
+    column: mapped_value
+  activities:
+    path: "data/config/lyon/activity_ref.csv"
+    column: value
+  transport_modes:
+    path: "data/config/lyon/modes_ref.csv"
+    column: value
 
 # Source variables in the Grenoble 2020 CSV exports.
 # Identifiers and sampling fields are repeated across the survey tables.

@@ -20,7 +20,9 @@ Saves one dataset per configured spatial partition:
 }
 \description{
 Assigns trips to hourly intervals based on their departure and arrival hour
-and maps their destinations to each configured spatial partition.
+and maps their destinations to each configured spatial partition. Trips
+crossing either time boundary are clipped to hours 4 through 28. Any hour
+touched by a trip is represented by its full hourly bin in these datasets.
 When \code{flows} is \code{TRUE}, also maps and retains origin sectors
 to support origin-destination flow analysis.
 }

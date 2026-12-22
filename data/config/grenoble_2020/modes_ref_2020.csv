@@ -1,0 +1,37 @@
+code,desc_original,value,group_7,group_5
+00,Marche à pied UNIQUEMENT,walk,MAP,MAP
+10,Conducteur Vélo Libre Service,bike,"Vélo, roller, skate, trottinette","Vélo, roller, skate, trottinette"
+11,Conducteur de vélo classique,bike,"Vélo, roller, skate, trottinette","Vélo, roller, skate, trottinette"
+12,Passager de vélo,bike,"Vélo, roller, skate, trottinette","Vélo, roller, skate, trottinette"
+13,Conducteur de deux ou trois roues motorisés < 50 cm3,other,2RM,Autres
+14,Passager de deux ou trois roues motorisés < 50 cm3,other,2RM,Autres
+15,Conducteur de deux ou trois roues motorisés >= 50 cm3,other,2RM,Autres
+16,Passager de deux ou trois roues motorisés >= 50 cm3,other,2RM,Autres
+17,Conducteur Vélo Assistance électrique,bike,"Vélo, roller, skate, trottinette","Vélo, roller, skate, trottinette"
+18,Conducteur Vélo Assistance électrique en Libre Service,bike,"Vélo, roller, skate, trottinette","Vélo, roller, skate, trottinette"
+19,Conducteur de MétroVélo,bike,"Vélo, roller, skate, trottinette","Vélo, roller, skate, trottinette"
+21,Conducteur de véhicule particulier (VP),car,VP,VP
+22,Passager de véhicule particulier (VP),car,VP,VP
+31,"Passager bus urbain (réseaux TAG, TouGo, Transports du Pays Voironnais).",pts,Transports collectifs,Transports collectifs
+32,Passager tramway (réseau TAG).,pts,Transports collectifs,Transports collectifs
+33,Passager métro (réseau ville centre),pts,Transports collectifs,Transports collectifs
+36,TAD,pts,Transports collectifs,Transports collectifs
+39,Passager autre réseau urbain,pts,Transports collectifs,Transports collectifs
+41,Cars TransIsère (y compris Scolaire),pts,Transports collectifs,Transports collectifs
+42,"Cars longues distances (Eurolines/Isilines, Ouibus, Flixbus…)).",pts,Transports collectifs,Transports collectifs
+43,Cars TER,pts,Transports collectifs,Transports collectifs
+44,"Passager autres autocars (cars périscolaires, occasionnel….).",pts,Transports collectifs,Transports collectifs
+51,Passager TGV.,pts,Transports collectifs,Transports collectifs
+52,Passager train TER.,pts,Transports collectifs,Transports collectifs
+53,"Passager Autres trains (Intercité, TET…).",pts,Transports collectifs,Transports collectifs
+61,Passager Taxi.,car,Taxi,Autres
+62,Passager VTC.,car,Taxi,Autres
+71,Transport employeur (exclusivement),other,Transports collectifs,Transports collectifs
+81,"Conducteur de fourgon, camionnette, camion (pour tournées professionnelles ou déplacements privés)",other,VP,VP
+82,"Passager de fourgon, camionnette, camion (pour tournées professionnelles ou déplacements privées)",other,VP,VP
+91,Transport Fluvial ou maritime (hors transrade militaire).,other,Autres,Autres
+92,Avion,other,Autres,Autres
+93,"Roller, skate, trottinette non électrique.",other,"Vélo, roller, skate, trottinette","Vélo, roller, skate, trottinette"
+94,Fauteuil roulant,other,Autres,Autres
+95,"Autres modes (tracteur, engin agricole, quad, etc.)",other,Autres,Autres
+96,"Petits engins électriques (trottinette, segway, solowheel, etc.).",other,Autres,Autres

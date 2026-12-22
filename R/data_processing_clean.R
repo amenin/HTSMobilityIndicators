@@ -5,6 +5,13 @@
 #' preparing the trips, persons and legs datasets. Saves intermediate
 #' datasets and combines trips with their corresponding transport legs.
 #'
+#' Trips are retained when their arrival follows departure and their interval
+#' overlaps the 04:00-28:00 survey day. Their recorded times are preserved in the
+#' cleaned trip data; downstream derivations clip intervals to the survey-day
+#' bounds. Trips wholly outside the time window or with arrival before
+#' departure are removed. A separate spatial filter removes trips whose
+#' origin or destination is outside the configured territory.
+#'
 #' @param config Configuration containing input files, variable mappings,
 #'   reference files and output paths.
 #'
@@ -47,11 +54,19 @@ cleanHTSFiles <- function(config) {
             left_join(household_weights, by = "hcode")
 
         if (dataset_name == "trips") {
-            print(head(df %>% select(residential_zone, origin, destination), 10))
 
+            space_ref <- getSpatialReference(config)
+
+            # Keep valid trips overlapping the survey day. Sequence and hourly
+            # derivations clip retained boundary-crossing trips to 04:00-28:00.
             df <- df %>%
-                filter(depart_hour <= 28 & arrival_hour <= 28) %>%
+                filter(
+                    depart_hour * 60 + depart_min < SURVEY_DAY_END_MINUTES,
+                    arrival_hour * 60 + arrival_min > SURVEY_DAY_START_MINUTES,
+                    arrival_hour * 60 + arrival_min >= depart_hour * 60 + depart_min
+                ) %>%
                 mutate(
+                    pulling_zone = mapFineZonesToPullingSectors(residential_zone, space_ref),
                     depart_min = roundToNearest5(as.numeric(depart_min)),
                     arrival_min = roundToNearest5(as.numeric(arrival_min)),
                     depart_hour = as.numeric(depart_hour),
@@ -61,7 +76,7 @@ cleanHTSFiles <- function(config) {
                 ) %>%
                 mapActivitiesValues(config) %>%
                 keepOnlyInternalTrips(config) %>%
-                select(hcode, pcode, residential_zone, trip_nb, origin, destination,
+                select(hcode, pcode, residential_zone, pulling_zone, trip_nb, origin, destination,
                     depart_hour, depart_min, arrival_hour, arrival_min, activity_before, activity,
                     household_weight) %>%
                 arrange(hcode, pcode, trip_nb)
@@ -284,6 +299,7 @@ mapFineZonesToPullingSectors <- function(x, space_ref) {
 #' @keywords internal
 completePersonInfo <- function(data, config) {
     socio_demographics_ref <- loadReferenceFile(config, "socio_demographics")
+    socio_demographics_column <- getReferenceValueColumn(config, "socio_demographics")
 
     mapping <- getVariableMapping(config, "socio_demographics")
     
@@ -304,7 +320,7 @@ completePersonInfo <- function(data, config) {
                 "stationary"
             )
         ) %>%
-        mapReferenceValues(socio_demographics_ref) %>%
+        mapReferenceValues(socio_demographics_ref, value_column = socio_demographics_column) %>%
         # Rename socio-demographic variables according to config_*.yaml
         dplyr::rename(!!!rename_args) %>%
         # Use age groups to reduce the risk of cross-identification
@@ -333,7 +349,11 @@ completePersonInfo <- function(data, config) {
 #'
 #' @return Dataset with mapped variable values.
 #' @keywords internal
-mapReferenceValues <- function(df, reference) {
+mapReferenceValues <- function(df, reference, value_column) {
+
+    if (!value_column %in% names(reference)) {
+        stop("Reference value column not found: ", value_column, call. = FALSE)
+    }
 
     variables_to_map <- intersect(
         names(df),
@@ -351,7 +371,7 @@ mapReferenceValues <- function(df, reference) {
                     plyr::mapvalues(
                         as.numeric(.x),
                         from = variable_ref$original_value,
-                        to = variable_ref$mapped_value,
+                        to = variable_ref[[value_column]],
                         warn_missing = FALSE
                     )
                 }
@@ -371,19 +391,24 @@ mapReferenceValues <- function(df, reference) {
 #' @keywords internal
 mapActivitiesValues <- function(data, config) {
     activity_ref <- loadReferenceFile(config, "activities")
+    value_column <- getReferenceValueColumn(config, "activities")
+
+    if (!value_column %in% names(activity_ref)) {
+        stop("Activity reference column not found: ", value_column, call. = FALSE)
+    }
 
     data <- data %>%
         mutate(
             activity = plyr::mapvalues(
                 as.numeric(arrival_purpose),
                 as.numeric(activity_ref$code),
-                activity_ref$value,
+                activity_ref[[value_column]],
                 warn_missing = FALSE
             ),
             activity_before = plyr::mapvalues(
                 as.numeric(depart_purpose),
                 as.numeric(activity_ref$code),
-                activity_ref$value,
+                activity_ref[[value_column]],
                 warn_missing = FALSE
             )
         )
@@ -404,6 +429,12 @@ mapActivitiesValues <- function(data, config) {
 #' @keywords internal
 mapTransportModesValues <- function(data, config) {
 	modes_ref <- loadReferenceFile(config, "transport_modes")
+	value_column <- getReferenceValueColumn(config, "transport_modes")
+
+	if (!value_column %in% names(modes_ref)) {
+		stop("Transport-mode reference column not found: ", value_column, call. = FALSE)
+	}
+
 	data %>%	
 		mutate(
             transport_mode = as.numeric(transport_mode),
@@ -411,7 +442,7 @@ mapTransportModesValues <- function(data, config) {
             transport_mode = plyr::mapvalues(
                 as.numeric(transport_mode), 
                 as.numeric(modes_ref$code), 
-                modes_ref$value, 
+                modes_ref[[value_column]],
                 warn_missing = FALSE)
             ) 
 }

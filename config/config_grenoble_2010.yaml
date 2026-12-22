@@ -23,9 +23,15 @@ input_files:
 # These are user-provided configuration files specifying reference data
 # Location can be anywhere in the repository
 reference_files:
-  socio_demographics: "data/config/grenoble/semantic_ref.csv"
-  activities: "data/config/grenoble/activity_ref.csv"
-  transport_modes: "data/config/grenoble/modes_ref.csv"
+  socio_demographics:
+    path: "data/config/grenoble/semantic_ref.csv"
+    column: mapped_value
+  activities:
+    path: "data/config/grenoble/activity_ref.csv"
+    column: value
+  transport_modes:
+    path: "data/config/grenoble/modes_ref.csv"
+    column: value
 
 # Variable mapping - maps SPSS column names to internal reference names
 # Format: internal_reference_name: spss_column_name

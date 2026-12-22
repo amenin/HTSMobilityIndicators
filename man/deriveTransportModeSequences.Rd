@@ -15,6 +15,9 @@ modes and temporal boundaries.
 }
 \description{
 Converts trip and transport-leg records into transport-mode
-sequences, with start and end times expressed in minutes
-from the beginning of the survey day.
+sequences, with start and end times expressed as minutes after midnight
+and bounded to the 04:00-28:00 survey day.
+}
+\details{
+Boundary-crossing trips are retained and clipped to 240-1,680 minutes.
 }

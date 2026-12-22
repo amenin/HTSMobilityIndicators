@@ -1,0 +1,40 @@
+code,desc_original,value,group_9,group_7,group_work_study_separate,group_school_detail
+0,Déplacements entre lieux,travel,Déplacements entre lieux,Déplacements entre lieux,Déplacements entre lieux,Déplacements entre lieux
+1,Domicile,home,Domicile / hébergement,Domicile / hébergement,Domicile / hébergement,Domicile / hébergement
+2,"Résidence secondaire, logement occasionnel, hôtel, autre domicile",home,Domicile / hébergement,Domicile / hébergement,Domicile / hébergement,Domicile / hébergement
+11,Travail sur le lieu d’emploi déclaré,work,"Travail, formation, recherche d'emploi","Travail, formation, recherche d'emploi","Travail, recherche d'emploi","Travail, recherche d'emploi"
+12,Travail sur un autre lieu - télétravail,work,"Travail, formation, recherche d'emploi","Travail, formation, recherche d'emploi","Travail, recherche d'emploi","Travail, recherche d'emploi"
+13,Travail sur un autre lieu - hors télétravail,work,"Travail, formation, recherche d'emploi","Travail, formation, recherche d'emploi","Travail, recherche d'emploi","Travail, recherche d'emploi"
+21,"Être gardé (Nourrice, crèche,,,)",other,"Travail, formation, recherche d'emploi","Travail, formation, recherche d'emploi","Etude, formation, nourrice","Ecole maternelle et primaire et nourrice"
+22,Étudier à l'école maternelle et primaire (sur le lieu déclaré),studying,"Travail, formation, recherche d'emploi","Travail, formation, recherche d'emploi","Etude, formation, nourrice","Ecole maternelle et primaire et nourrice"
+23,Étudier au Collège (sur le lieu déclaré),studying,"Travail, formation, recherche d'emploi","Travail, formation, recherche d'emploi","Etude, formation, nourrice",Collège
+24,Étudier au Lycée (sur le lieu déclaré),studying,"Travail, formation, recherche d'emploi","Travail, formation, recherche d'emploi","Etude, formation, nourrice",Lycée
+25,Étudier à l'Université et grandes écoles (sur le lieu déclaré),studying,"Travail, formation, recherche d'emploi","Travail, formation, recherche d'emploi","Etude, formation, nourrice",Université
+26,École maternelle et primaire (sur un autre lieu),studying,"Travail, formation, recherche d'emploi","Travail, formation, recherche d'emploi","Etude, formation, nourrice","Ecole maternelle et primaire et nourrice"
+27,Collège (sur un autre lieu),studying,"Travail, formation, recherche d'emploi","Travail, formation, recherche d'emploi","Etude, formation, nourrice",Collège
+28,Lycée (sur un autre lieu),studying,"Travail, formation, recherche d'emploi","Travail, formation, recherche d'emploi","Etude, formation, nourrice",Lycée
+29,Université et grandes écoles (sur un autre lieu),studying,"Travail, formation, recherche d'emploi","Travail, formation, recherche d'emploi","Etude, formation, nourrice",Université
+30,"Visite d’un magasin, d’un centre commercial ou d’un marché de plein vent sans effectuer d’achat",shopping,Logistique du ménage,Logistique du ménage et santé,Logistique du ménage et santé,Logistique du ménage et santé
+31,Réaliser plusieurs motifs en centre commercial,shopping,Logistique du ménage,Logistique du ménage et santé,Logistique du ménage et santé,Logistique du ménage et santé
+32,"Faire des achats en grand magasin, supermarché, hypermarché et leurs galeries marchandes",shopping,Logistique du ménage,Logistique du ménage et santé,Logistique du ménage et santé,Logistique du ménage et santé
+33,"Faire des achats en petit et moyen commerce et ""drive in""",shopping,Logistique du ménage,Logistique du ménage et santé,Logistique du ménage et santé,Logistique du ménage et santé
+34,Faire des achats en marché couvert et de plein vent,shopping,Logistique du ménage,Logistique du ménage et santé,Logistique du ménage et santé,Logistique du ménage et santé
+35,"Récupérer des achats faits sur internet (service ""drive"")",shopping,Logistique du ménage,Logistique du ménage et santé,Logistique du ménage et santé,Logistique du ménage et santé
+41,Recevoir des soins (Santé),other,Santé,Logistique du ménage et santé,Logistique du ménage et santé,Logistique du ménage et santé
+42,Faire une démarche autre que rechercher un emploi,other,Logistique du ménage,Logistique du ménage et santé,Logistique du ménage et santé,Logistique du ménage et santé
+43,Rechercher un emploi,work,"Travail, formation, recherche d'emploi","Travail, formation, recherche d'emploi","Travail, recherche d'emploi","Travail, recherche d'emploi"
+51,"Participer à des loisirs, des activités sportives, culturelles ou associatives",leisure,"Sociabilités et loisirs","Sociabilités, loisirs, restauration","Sociabilités, loisirs, restauration","Sociabilités, loisirs, restauration"
+52,"Faire une promenade, du « lèche-vitrines », prendre une leçon de conduite",shopping,"Sociabilités et loisirs","Sociabilités, loisirs, restauration","Sociabilités, loisirs, restauration","Sociabilités, loisirs, restauration"
+53,Se restaurer hors du domicile,leisure,Restauration hors domicile,"Sociabilités, loisirs, restauration","Sociabilités, loisirs, restauration","Sociabilités, loisirs, restauration"
+54,Visiter des parents ou des amis,leisure,"Sociabilités et loisirs","Sociabilités, loisirs, restauration","Sociabilités, loisirs, restauration","Sociabilités, loisirs, restauration"
+61,"Accompagner quelqu’un (personne présente)",other,Accompagnement,Accompagnement,Accompagnement,Accompagnement
+62,"Aller chercher quelqu’un (personne présente)",other,Accompagnement,Accompagnement,Accompagnement,Accompagnement
+63,"Accompagner quelqu’un (personne absente)",other,Accompagnement,Accompagnement,Accompagnement,Accompagnement
+64,"Aller chercher quelqu’un (personne absente)",other,Accompagnement,Accompagnement,Accompagnement,Accompagnement
+71,"Dépose d’une personne à un mode de transport (personne présente)",other,Accompagnement,Accompagnement,Accompagnement,Accompagnement
+72,"Reprise d’une personne à un mode de transport (personne présente)",other,Accompagnement,Accompagnement,Accompagnement,Accompagnement
+73,"Dépose d’une personne à un mode de transport (personne absente)",other,Accompagnement,Accompagnement,Accompagnement,Accompagnement
+74,"Reprise d’une personne à un mode de transport (personne absente)",other,Accompagnement,Accompagnement,Accompagnement,Accompagnement
+81,Tournée professionnelle,work,"Travail, formation, recherche d'emploi","Travail, formation, recherche d'emploi","Travail, recherche d'emploi","Travail, recherche d'emploi"
+82,Tournée de magasin sans achat,shopping,Logistique du ménage,Logistique du ménage et santé,Logistique du ménage et santé,Logistique du ménage et santé
+91,Autres motifs,other,Autres motifs,Autres motifs,Autres motifs,Autres motifs

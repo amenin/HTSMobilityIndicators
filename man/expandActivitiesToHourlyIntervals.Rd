@@ -14,13 +14,15 @@ Saves one hourly activity dataset per configured spatial
 partition in the intermediate data directory.
 }
 \description{
-Splits activity intervals into hourly records based on the departure
-hour of the current trip and the arrival hour of the next trip.
-Uses hour 29 as the end boundary for the last activity of the day.
+Splits activity intervals into hourly records. Stays before and after the
+first and last trip use the activity records created by
+\code{\link[=completeTripsWithHomeActivities]{completeTripsWithHomeActivities()}}; stays between trips run from arrival
+to the next departure. Any hour touched by a stay is represented by its
+full hourly bin. The survey-day interval is clipped to hours 4 through 28.
 }
 \details{
 Maps activity destinations to each configured spatial partition.
 }
 \seealso{
-\code{\link[=addInitialHomeActivities]{addInitialHomeActivities()}}
+\code{\link[=completeTripsWithHomeActivities]{completeTripsWithHomeActivities()}}
 }

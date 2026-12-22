@@ -505,7 +505,8 @@ conditionalSpatioTemporalGroupBy <- function(data,
 #' @param category_col Optional character string specifying a category column.
 #' @param sector_col Character string specifying the spatial sector column.
 #' @param expected_hours Numeric vector containing the expected hourly
-#'   interval start values. Defaults to hours 4 through 28.
+#'   interval start values. Defaults to hours 4 through 27, covering the
+#'   24-hour survey day from 04:00 to 28:00.
 #'
 #' @return A logical value: `TRUE` if all expected intervals are present for
 #'   every observed sector/category combination, and `FALSE` otherwise.
@@ -515,7 +516,7 @@ checkTemporalCompleteness <- function(
     data,
     category_col = NULL,
     sector_col = "destination",
-    expected_hours = 4:28
+    expected_hours = 4:27
 ) {
     group_cols <- c(sector_col, category_col)
 
@@ -549,7 +550,8 @@ checkTemporalCompleteness <- function(
 #' @param category_col Optional character string specifying a category column.
 #' @param sector_col Character string specifying the spatial sector column.
 #' @param expected_hours Numeric vector containing the expected hourly
-#'   interval start values. Defaults to hours 4 through 28.
+#'   interval start values. Defaults to hours 4 through 27, covering the
+#'   24-hour survey day from 04:00 to 28:00.
 #'
 #' @return A data frame containing the completed hourly intervals.
 #'
@@ -559,7 +561,7 @@ completeHourlyData <- function(
     value_col,
     category_col = NULL,
     sector_col = "destination",
-    expected_hours = 4:28
+    expected_hours = 4:27
 ) {
     group_cols <- c(sector_col, category_col)
 
@@ -569,7 +571,7 @@ completeHourlyData <- function(
             start = expected_hours,
             fill = setNames(list(0), value_col)
         ) %>%
-        mutate(end = start + 1)
+        mutate(end = pmin(start + 1, SURVEY_DAY_END_HOUR))
 }
 
 

@@ -177,9 +177,11 @@ validateReferenceFiles <- function(config) {
 
         file_path <- getReferenceFilePath(config, ref_type)
 
+        value_column <- getReferenceValueColumn(config, ref_type)
         expected_columns <- getExpectedReferenceColumns(
             ref_type,
-            config
+            config,
+            value_column
         )
 
         actual_columns <- names(
@@ -205,19 +207,17 @@ validateReferenceFiles <- function(config) {
     invisible(TRUE)
 }
 
-getExpectedReferenceColumns <- function(ref_type, config = NULL) {
-
-    mapping_columns <- c("code", "value")
+getExpectedReferenceColumns <- function(ref_type, config = NULL, value_column) {
 
     switch(
         ref_type,
         socio_demographics = c(
             "variable",
             "original_value",
-            "mapped_value"
+            value_column
         ),
-        activities = mapping_columns,
-        transport_modes = mapping_columns,
+        activities = c("code", value_column),
+        transport_modes = c("code", value_column),
         space = as.character(unlist(config$spatial_hierarchy, use.names = FALSE)),
         stop("Unknown reference type: ", ref_type)
     )
@@ -245,7 +245,19 @@ getReferenceFilePath <- function(config, ref_type) {
     stop(paste("Unknown reference type:", ref_type))
   }
   
-  file_path <- config$reference_files[[ref_type]]
+  reference_config <- config$reference_files[[ref_type]]
+  if (!is.list(reference_config)) {
+      stop(
+          "Reference entry for '", ref_type,
+          "' must include 'path' and 'column'.",
+          call. = FALSE
+      )
+  }
+  file_path <- reference_config$path
+
+  if (is.null(file_path) || length(file_path) != 1 || is.na(file_path) || !nzchar(file_path)) {
+      stop("Reference file path is missing for '", ref_type, "'.", call. = FALSE)
+  }
   
   # Reference file paths are specified relative to project root
   # (can be anywhere: data/rds/grenoble/, data/intermediate/, etc.)
@@ -255,6 +267,29 @@ getReferenceFilePath <- function(config, ref_type) {
   }
   
   return(file_path)
+}
+
+#' Get the selected value column for a reference file
+#'
+#' Each reference entry must select a column with `column`.
+#'
+#' @keywords internal
+getReferenceValueColumn <- function(config, ref_type) {
+    reference_config <- config$reference_files[[ref_type]]
+    if (!is.list(reference_config)) {
+        stop(
+            "Reference entry for '", ref_type,
+            "' must include 'path' and 'column'.",
+            call. = FALSE
+        )
+    }
+    value_column <- reference_config$column
+
+    if (!is.character(value_column) || length(value_column) != 1 || is.na(value_column) || !nzchar(value_column)) {
+        stop("Reference 'column' must be one non-empty column name for '", ref_type, "'.", call. = FALSE)
+    }
+
+    value_column
 }
 
 #' Get an output file path

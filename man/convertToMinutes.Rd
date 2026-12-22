@@ -4,21 +4,30 @@
 \alias{convertToMinutes}
 \title{Convert hours and minutes to minutes}
 \usage{
-convertToMinutes(hour, minute, max_time = 1740)
+convertToMinutes(
+  hour,
+  minute,
+  max_time = SURVEY_DAY_END_MINUTES,
+  min_time = SURVEY_DAY_START_MINUTES
+)
 }
 \arguments{
 \item{hour}{Numeric vector of hours.}
 
 \item{minute}{Numeric vector of minutes.}
 
-\item{max_time}{Maximum allowed time in minutes. Defaults to 1740
-(29:00).}
+\item{max_time}{Maximum allowed time in minutes. Defaults to 1680
+(28:00).}
+
+\item{min_time}{Minimum allowed time in minutes. Defaults to 240
+(04:00).}
 }
 \value{
 Numeric vector of times expressed in minutes.
 }
 \description{
-Converts hour and minute values into total minutes, capped at
-the specified maximum time.
+Converts hour and minute values into minutes after midnight and bounds
+them to the configured minimum and maximum times. By default, these are
+04:00 and 28:00, defining a 24-hour survey day.
 }
 \keyword{internal}

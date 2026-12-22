@@ -106,22 +106,30 @@ They are configured through the `reference_files` section:
 
 ```yaml
 reference_files:
-  socio_demographics: "data/config/grenoble/semantic_ref.csv"
-  activities: "data/config/grenoble/activity_ref.csv"
-  transport_modes: "data/config/grenoble/modes_ref.csv"
+  socio_demographics:
+    path: "data/config/grenoble/semantic_ref.csv"
+    column: mapped_value
+  activities:
+    path: "data/config/grenoble/activity_ref.csv"
+    column: value
+  transport_modes:
+    path: "data/config/grenoble/modes_ref.csv"
+    column: value
 ```
 
 Reference files must be CSV files (`.csv`). File names and locations are unrestricted; paths can be absolute or relative to the working directory.
 
 ### 4.1 Socio-demographic, activity and transport mode references
 
-These CSV reference files use two different structures. The `socio_demographics` file must contain three columns:
+Each reference entry has a `path` and a `column`. The selected column contains the mapped values to use. This allows one reference CSV to hold several classification levels; change `column` in YAML to select another one.
+
+The `socio_demographics` file must contain these columns:
 
 | Column             | Description                                                    |
 | ------------------ | -------------------------------------------------------------- |
 | `variable`       | Name of the variable to which the mapping applies.             |
 | `original_value` | Original value found in the survey data.                       |
-| `mapped_value`   | Value assigned to the original value by the reference mapping. |
+| `mapped_value`   | Example mapped-value column; YAML `column` selects the column to use. |
 
 For example, `semantic_ref.csv`:
 
@@ -135,16 +143,16 @@ occupation,2,Unemployed
 
 The `variable` column identifies which variable is being mapped, allowing several variables to be described in the same reference file.
 
-The `original_value` column contains the codes or values found in the original survey, while `mapped_value` contains the corresponding standardized values used by the package.
+The `original_value` column contains the codes or values found in the original survey, while the selected `column` contains the corresponding mapped values used by the package.
 
-The activity and transport mode reference files each contain two columns:
+The activity and transport mode reference files each contain a `code` column and one or more mapped-value columns. The YAML `column` selects the mapping:
 
 | Column    | Description                                    |
 | --------- | ---------------------------------------------- |
 | `code`  | Original survey code.                          |
-| `value` | Standardized activity or transport mode value. |
+| `value` | Default standardized activity or transport mode value. |
 
-These names are required by the current configuration validator.
+The selected value column and `code` are required by configuration validation. Other named columns can hold alternative classifications.
 
 ### 4.2 Spatial reference
 

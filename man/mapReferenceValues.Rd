@@ -4,7 +4,7 @@
 \alias{mapReferenceValues}
 \title{Map coded variables to reference descriptions}
 \usage{
-mapReferenceValues(df, reference)
+mapReferenceValues(df, reference, value_column)
 }
 \arguments{
 \item{df}{Input dataset.}
