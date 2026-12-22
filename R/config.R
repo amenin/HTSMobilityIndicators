@@ -58,7 +58,7 @@ validateConfig <- function(config) {
   # Check required top-level keys
   required_keys <- c(
     'dataset', 'data_path', 'input_files', 'reference_files',
-    'spatial_layers', 'indicators_spatial_partitions'
+    'spatial_layers', 'spatial_hierarchy', 'indicators_spatial_partitions'
   )
   missing_keys <- setdiff(required_keys, names(config))
   if (length(missing_keys) > 0) {
@@ -84,32 +84,32 @@ validateConfig <- function(config) {
     }
   }
 
-  required_spatial_hierarchy <- c("OD", "DTIR")
-  missing_spatial_layers <- setdiff(required_spatial_hierarchy, names(config$spatial_layers))
-  if (length(missing_spatial_layers) > 0) {
+  hierarchy <- as.character(unlist(config$spatial_hierarchy, use.names = FALSE))
+  indicator_partitions <- as.character(unlist(
+    config$indicators_spatial_partitions,
+    use.names = FALSE
+  ))
+  if (length(hierarchy) < 2 || !identical(hierarchy[1:2], c("residential_zones", "pulling_sectors"))) {
     stop(
-      "The spatial hierarchy must include OD and DTIR. Missing: ",
-      paste(missing_spatial_layers, collapse = ", "),
+      "spatial_hierarchy must begin with 'residential_zones' and 'pulling_sectors'.",
       call. = FALSE
     )
   }
-  unsupported_spatial_layers <- setdiff(
-    names(config$spatial_layers),
-    c("OD", "DTIR", "D30", "D10")
-  )
-  if (length(unsupported_spatial_layers) > 0) {
+  if (anyDuplicated(hierarchy)) {
     stop(
-      "Unsupported spatial hierarchy layers: ",
-      paste(unsupported_spatial_layers, collapse = ", "),
+      "spatial_hierarchy cannot contain duplicate partition names.",
+      call. = FALSE
+    )
+  }
+  if (!setequal(hierarchy, names(config$spatial_layers))) {
+    stop(
+      "spatial_hierarchy must list every spatial_layers entry exactly once.",
       call. = FALSE
     )
   }
 
-  invalid_indicator_partitions <- setdiff(
-    config$indicators_spatial_partitions,
-    names(config$spatial_layers)
-  )
-  if (length(config$indicators_spatial_partitions) == 0) {
+  invalid_indicator_partitions <- setdiff(indicator_partitions, hierarchy[-1])
+  if (length(indicator_partitions) == 0) {
     stop("Configure at least one indicators_spatial_partitions entry.", call. = FALSE)
   }
   if (length(invalid_indicator_partitions) > 0) {
@@ -118,9 +118,6 @@ validateConfig <- function(config) {
       paste(invalid_indicator_partitions, collapse = ", "),
       call. = FALSE
     )
-  }
-  if ("OD" %in% config$indicators_spatial_partitions) {
-    stop("OD is used to derive the spatial reference and cannot be an indicator partition.", call. = FALSE)
   }
   
   # Check required dataset identification fields
@@ -221,9 +218,7 @@ getExpectedReferenceColumns <- function(ref_type, config = NULL) {
         ),
         activities = mapping_columns,
         transport_modes = mapping_columns,
-        space = c("OD", "DTIR", "D30", "D10")[
-            c("OD", "DTIR", "D30", "D10") %in% names(config$spatial_layers)
-        ],
+        space = as.character(unlist(config$spatial_hierarchy, use.names = FALSE)),
         stop("Unknown reference type: ", ref_type)
     )
 }
@@ -336,13 +331,12 @@ getSpatialLayerConfig <- function(config, partition) {
       partition = partition,
       path = layer$path,
       code_column = layer$code_column,
-      name_column = layer$name_column,
-      output_name = paste0(partition, "_sectors")
+      name_column = layer$name_column
     ))
 }
 
 getSpatialPartitions <- function(config) {
-  config$indicators_spatial_partitions
+  as.character(unlist(config$indicators_spatial_partitions, use.names = FALSE))
 }
 
 #' Get variable mappings from the configuration

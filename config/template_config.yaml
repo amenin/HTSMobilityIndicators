@@ -34,37 +34,32 @@ reference_files:
   transport_modes: "<path/to/transport-mode-reference.csv>"
 
 # Map internal variable names to column names in the corresponding input file.
-# Structured mappings are supported for fields such as combined HHMM times.
 variables_mapping:
   households:
-    pulling_zone: "<source_column>"
+    residential_zone: "<source_column>"
     sample: "<source_column>"
     household_weight: "<source_column>"
 
   persons:
-    pulling_zone: "<source_column>"
+    residential_zone: "<source_column>"
     sample: "<source_column>"
     person: "<source_column>"
     moving_state: "<source_column>"
 
   trips:
-    pulling_zone: "<source_column>"
+    residential_zone: "<source_column>"
     sample: "<source_column>"
     person: "<source_column>"
     trip_nb: "<source_column>"
     origin: "<source_column>"
     destination: "<source_column>"
-    depart_hour:
-      column: "<source_column>"
-      format: HHMM
-    arrival_hour:
-      column: "<source_column>"
-      format: HHMM
+    depart_hour: "<source_column>"
+    arrival_hour: "<source_column>"
     depart_purpose: "<source_column>"
     arrival_purpose: "<source_column>"
 
   legs:
-    pulling_zone: "<source_column>"
+    residential_zone: "<source_column>"
     sample: "<source_column>"
     person: "<source_column>"
     trip_nb: "<source_column>"
@@ -81,32 +76,56 @@ variables_mapping:
     bicycle: "<source_column>"
     car_driver: "<source_column>"
 
-# OD and DTIR are required. D30 and D10 may be added in hierarchy order.
-# The package derives the spatial-reference intermediate from these
-# shapefiles, so provide each source code and name column.
+# Define each input format once and list the standardized variables it applies to.
+# Variables not listed here retain their mapped values unchanged.
+variable_formats:
+  combined_time:
+    format: HHMM
+    variables:
+      - trips.depart_hour
+      - trips.arrival_hour
+
+# Regex formats can extract values from spatial codes or other variables.
+# variable_formats:
+#   zone_code:
+#     format: regex
+#     pattern: "^([0-9]{6})"
+#     group: 1
+#     variables:
+#       - trips.origin
+#       - trips.destination
+
+# residential_zones and pulling_sectors are required. Add any coarser layers with
+# dataset-specific names, then list them in spatial_hierarchy below.
 spatial_layers:
-  OD:
+  residential_zones:
     path: "<path/to/od.shp>"
     code_column: "<source_code_column>"
     name_column: "<source_name_column>"
-  DTIR:
+  pulling_sectors:
     path: "<path/to/dtir.shp>"
     code_column: "<source_code_column>"
     name_column: "<source_name_column>"
-  D30:
+  "<coarser_partition_1>":
     path: "<path/to/d30.shp>"
     code_column: "<source_code_column>"
     name_column: "<source_name_column>"
-  D10:
+  "<coarser_partition_2>":
     path: "<path/to/d10.shp>"
     code_column: "<source_code_column>"
     name_column: "<source_name_column>"
 
+spatial_hierarchy:
+  - "residential_zones"
+  - "pulling_sectors"
+  - "<coarser_partition_1>"
+  - "<coarser_partition_2>"
+
 # Choose which configured levels should be used for indicator calculations.
 indicators_spatial_partitions:
-  - "DTIR"
-  - "D30"
-  - "D10"
+  - "pulling_sectors"
+  - "<coarser_partition_1>"
+  - "<coarser_partition_2>"
 
 
 

@@ -29,7 +29,10 @@ cleanHTSFiles <- function(config) {
 
         df <- input_data[[dataset_name]] %>%
             renameVariables(config, dataset_name) %>%
+            applyFormatting(config, dataset_name) %>%
             createSurveyCode()
+
+
 
         if (dataset_name == "households") {
             household_weights <- createHouseholdWeightReference(df)
@@ -44,8 +47,9 @@ cleanHTSFiles <- function(config) {
             left_join(household_weights, by = "hcode")
 
         if (dataset_name == "trips") {
+            print(head(df %>% select(residential_zone, origin, destination), 10))
+
             df <- df %>%
-                transformTimeVariables(config, dataset_name) %>%
                 filter(depart_hour <= 28 & arrival_hour <= 28) %>%
                 mutate(
                     depart_min = roundToNearest5(as.numeric(depart_min)),
@@ -56,23 +60,24 @@ cleanHTSFiles <- function(config) {
                     destination = as.character(destination)
                 ) %>%
                 mapActivitiesValues(config) %>%
-                toPullingSectors(config) %>%
-                select(hcode, pcode, pulling_zone, trip_nb, origin, destination,
+                keepOnlyInternalTrips(config) %>%
+                select(hcode, pcode, residential_zone, trip_nb, origin, destination,
                     depart_hour, depart_min, arrival_hour, arrival_min, activity_before, activity,
                     household_weight) %>%
                 arrange(hcode, pcode, trip_nb)
 
-            saveIntermediateFile(df, config, "trips", csv = TRUE)
+            saveIntermediateFile(df, config, "trips")
         }
 
         if (dataset_name == "persons") {
+            space_ref <- getSpatialReference(config)
             df <- df %>%
                 completePersonInfo(config) %>%
-                mutate(pulling_zone = getPullingSector(pulling_zone)) %>%
-                select(hcode, pcode, pulling_zone, moving_state, household_weight,
+                mutate(pulling_zone = mapFineZonesToPullingSectors(residential_zone, space_ref)) %>%
+                select(hcode, pcode, residential_zone, pulling_zone, moving_state, household_weight,
                     names(getVariableMapping(config, "socio_demographics"))) 
 
-            saveIntermediateFile(df, config, "persons", csv = TRUE)
+            saveIntermediateFile(df, config, "persons")
         }
 
         if (dataset_name == "legs") {
@@ -80,7 +85,7 @@ cleanHTSFiles <- function(config) {
                 select(hcode, pcode, leg_nb, trip_nb, transport_mode, household_weight) %>%
                 arrange(hcode, pcode, trip_nb, leg_nb)
 
-            saveIntermediateFile(df, config, "legs", csv = TRUE)
+            saveIntermediateFile(df, config, "legs")
         }
 
         cleaned_data[[dataset_name]] <- df
@@ -91,7 +96,7 @@ cleanHTSFiles <- function(config) {
     trips_legs_df <- combineTripsAndLegs(input_data$trips, input_data$legs) %>%
         mapTransportModesValues(config)
 
-    saveIntermediateFile(trips_legs_df, config, "trips_with_legs", csv = TRUE)
+    saveIntermediateFile(trips_legs_df, config, "trips_with_legs")
 
 
 }
@@ -133,85 +138,81 @@ renameVariables <- function(data, config, dataset_name) {
         dplyr::rename(!!!rename_args)
 }
 
-#' Standardize departure and arrival time variables
+#' Apply configured formats to standardized dataset variables
 #'
-#' Splits combined HHMM variables into hour and minute columns.
-#' Variables already provided separately are left unchanged.
-#'
-#' @param data Dataset containing the time variables.
-#' @param config Dataset configuration.
-#' @param dataset_name Name of the dataset in the configuration.
-#'
-#' @return Dataset with standardized hour and minute columns.
+#' Variables not listed in `variable_formats` retain their mapped values.
+#' Supports HHMM time values and regex capture formats.
 #'
 #' @keywords internal
-transformTimeVariables <- function(data, config, dataset_name) {
+applyFormatting <- function(data, config, dataset_name) {
+    formats <- config$variable_formats
+    if (is.null(formats)) return(data)
 
-    mapping <- getVariableMapping(config, dataset_name)
-
-    time_variables <- c("depart", "arrival")
-
-    message("Transforming time variables...")
-    for (time_type in time_variables) {
-
-        hour_name <- paste0(time_type, "_hour")
-        minute_name <- paste0(time_type, "_min")
-
-        # Already standardized: separate hour and minute columns
-        if (all(c(hour_name, minute_name) %in% names(data))) {
-            next
-        }
-
-        # Retrieve the configured hour variable
-        time_mapping <- mapping[[hour_name]]
-
-        if (is.null(time_mapping) ||
-            !is.list(time_mapping) ||
-            !identical(toupper(time_mapping$format), "HHMM")) {
-            next
-        }
-
-        source_column <- hour_name
-
-        if (!source_column %in% names(data)) {
-            stop(
-                "Missing source column for ", hour_name,
-                " in dataset ", dataset_name, ".",
-                call. = FALSE
-            )
-        }
-
-        # Convert HHMM into hour and minute components
-        time_value <- stringr::str_pad(
-            as.character(data[[source_column]]),
-            width = 4,
-            side = "left",
-            pad = "0"
+    for (format_name in names(formats)) {
+        format <- formats[[format_name]]
+        variables <- unlist(format$variables, use.names = FALSE)
+        target_prefix <- paste0(dataset_name, ".")
+        target_variables <- sub(
+            target_prefix, "", variables[startsWith(variables, target_prefix)],
+            fixed = TRUE
         )
 
-        data[[hour_name]] <- as.integer(substr(time_value, 1, 2))
-        data[[minute_name]] <- as.integer(substr(time_value, 3, 4))
+        for (variable in intersect(target_variables, names(data))) {
+            format_type <- format$format
+            if (is.null(format_type)) format_type <- format_name
+            format_type <- toupper(format_type)
 
-        # Validate time values
-        invalid <- !is.na(time_value) & (
-            nchar(time_value) != 4 |
-            data[[minute_name]] > 59
-        )
+            if (format_type == "HHMM") {
+                if (!grepl("^(depart|arrival)_hour$", variable)) {
+                    stop("HHMM format can only be applied to depart_hour or arrival_hour.", call. = FALSE)
+                }
 
-        if (any(invalid)) {
-            warning(
-                "Invalid HHMM values in column '", source_column,
-                "' for ", time_type, " time. Example: ",
-                paste(head(unique(time_value[invalid]), 5), collapse = ", "),
-                call. = FALSE
-            )
+                time_type <- sub("_hour$", "", variable)
+                minute_name <- paste0(time_type, "_min")
+                if (minute_name %in% names(data)) next
+
+                time_value <- stringr::str_pad(
+                    as.character(data[[variable]]),
+                    width = 4,
+                    side = "left",
+                    pad = "0"
+                )
+                data[[variable]] <- as.integer(substr(time_value, 1, 2))
+                data[[minute_name]] <- as.integer(substr(time_value, 3, 4))
+
+                invalid <- !is.na(time_value) & (
+                    nchar(time_value) != 4 |
+                    data[[minute_name]] > 59
+                )
+                if (any(invalid)) {
+                    warning(
+                        "Invalid HHMM values in column '", variable,
+                        "' for ", time_type, " time. Example: ",
+                        paste(head(unique(time_value[invalid]), 5), collapse = ", "),
+                        call. = FALSE
+                    )
+                }
+            } else if (format_type %in% c("REGEX", "PATTERN") || !is.null(format$pattern)) {
+                if (is.null(format$pattern)) {
+                    stop("Regex format '", format_name, "' requires a pattern.", call. = FALSE)
+                }
+                values <- as.character(data[[variable]])
+                group <- format$group
+                if (is.null(group)) group <- 1L
+                group <- as.integer(group)
+                if (length(group) != 1L || is.na(group) || group < 1L) {
+                    stop("Invalid capture group in variable format '", format_name, "'.", call. = FALSE)
+                }
+                matches <- regmatches(values, regexec(format$pattern, values, perl = TRUE))
+                data[[variable]] <- vapply(matches, function(match) {
+                    capture_index <- group + 1L
+                    if (length(match) < capture_index) NA_character_ else match[[capture_index]]
+                }, character(1))
+            } else {
+                stop("Unsupported variable format '", format_type, "'.", call. = FALSE)
+            }
         }
-
-        # Remove the original combined column
-        #data[[source_column]] <- NULL
     }
-
-    message("Time transformation done!")
 
     data
 }
@@ -243,50 +244,31 @@ createHouseholdWeightReference <- function(household_data) {
 #' @return Dataset containing trips within the study territory,
 #'   with origin and destination expressed as pulling sectors.
 #' @keywords internal
-toPullingSectors <- function(data, config) {
+keepOnlyInternalTrips <- function(data, config) {
 	space_ref <- getSpatialReference(config) %>%
-        transmute(OD = as.character(OD), DTIR = as.character(DTIR)) %>%
-        distinct(OD, DTIR)
+        dplyr::select(residential_zones, pulling_sectors) %>%
+        dplyr::mutate(
+            residential_zones = as.character(residential_zones),
+            pulling_sectors = as.character(pulling_sectors)
+        ) %>%
+        dplyr::distinct(residential_zones, pulling_sectors)
 
 	data %>%
-		mutate(
-            pulling_zone = plyr::mapvalues(
-                as.character(pulling_zone),
-                from = space_ref$OD,
-                to = space_ref$DTIR,
-                warn_missing = FALSE
-            ),
-			origin = plyr::mapvalues(
-                as.character(origin),
-                from = space_ref$OD,
-                to = space_ref$DTIR,
-                warn_missing = FALSE
-            ),
-			destination = plyr::mapvalues(
-                as.character(destination),
-                from = space_ref$OD,
-                to = space_ref$DTIR,
-                warn_missing = FALSE
-            )
-		) %>%
 		# Filter out trips going outside the studied territory
 		filter(
-            origin %in% space_ref$DTIR & 
-            destination %in% space_ref$DTIR
+            origin %in% space_ref$residential_zones &
+            destination %in% space_ref$residential_zones
         )
 }
 
-#' Extract the pulling sector code
-#'
-#' Extracts the first three characters of a zone code and converts them
-#' to a numeric value representing its pulling sector.
-#'
-#' @param x Character vector of zone codes.
-#'
-#' @return Numeric vector containing the corresponding pulling sector codes.
-#'
-#' @keywords internal
-getPullingSector <- function(x) (substr(x, 1, 3))
+mapFineZonesToPullingSectors <- function(x, space_ref) {
+    plyr::mapvalues(
+        as.character(x),
+        from = as.character(space_ref$residential_zones),
+        to = as.character(space_ref$pulling_sectors),
+        warn_missing = FALSE
+    )
+}
 
 #' Complete and standardize person information
 #'
@@ -471,8 +453,8 @@ combineTripsAndLegs <- function(trips, legs) {
 #' @keywords internal
 createSurveyCode <- function(data) {
 
-    zone_fine_code <- if ("zone_fine" %in% names(data)) {
-        str_pad(data$zone_fine, 3, pad = "0")
+    pulling_zone_code <- if ("pulling_zone" %in% names(data)) {
+        str_pad(data$pulling_zone, 3, pad = "0")
     } else {
         ""
     }
@@ -480,8 +462,8 @@ createSurveyCode <- function(data) {
     data <- data %>%
         mutate(
             hcode = paste0(
-                pulling_zone,
-                zone_fine_code,
+                pulling_zone_code,
+                residential_zone,
                 str_pad(sample, 4, pad = "0")
             )
         )

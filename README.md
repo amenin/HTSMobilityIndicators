@@ -9,7 +9,7 @@ An R package for processing Household Travel Survey (HTS) data and generating mo
 HTS Mobility Indicators transforms household travel survey data into structured datasets and mobility indicators. The pipeline covers:
 
 - **Data preparation:** cleaning, standardization, and derivation of survey variables.
-- **Spatial processing:** preparation of spatial partitions and associated geographic information.
+- **Spatial processing:** automatic derivation of the spatial reference from configured shapefiles, calculation of partition areas, and GeoJSON export for visualization.
 - **Presence indicators:** analysis of population presence and activity distribution across space and time.
 - **Flow indicators:** origin-destination flows and related mobility patterns.
 - **Mobility indicators:** analysis of travel behavior.
@@ -31,7 +31,6 @@ HTSMobilityIndicators/
 │   ├── config_lyon_2015.yaml
 │   └── template_config.yaml
 ├── data/                    # Local input, intermediate and output data
-├── utilities/                # Standalone data preparation helpers
 ├── docs/                    # Generated pkgdown website
 ├── renv/                    # Project-local R environment
 ├── .github/workflows/       # GitHub Actions workflows
@@ -46,7 +45,7 @@ HTSMobilityIndicators/
 └── README.md
 ```
 
-The `data/` directory is intended for local survey data and generated files; its contents are not distributed with the repository. The scripts in `utilities/` are standalone helpers and are not part of the package pipeline.
+The `data/` directory is intended for local survey data and generated files; its contents are not distributed with the repository. Spatial references and partition outputs are created by the package pipeline from the configured shapefiles.
 
 ## Installation and setup
 
@@ -77,9 +76,9 @@ Create or adapt a YAML configuration file using the [configuration guide](CONFIG
 config/template_config.yaml
 ```
 
-The configuration describes dataset metadata, input files, reference files, variable mappings, spatial layers, and output paths. Input files can be CSV, SPSS, RDS, or Excel (`.xls`/`.xlsx`); Excel inputs use the first worksheet. Reference files must be CSV, and spatial layers must be shapefiles (`.shp`). File names and locations can be customized in the YAML.
+The configuration describes dataset metadata, input files, reference files, variable mappings and formats, spatial layers and their hierarchy, and output paths. Input files can be CSV, SPSS, RDS, or Excel (`.xls`/`.xlsx`); Excel inputs use the first worksheet. Reference files must be CSV, and spatial layers must be shapefiles (`.shp`). The package derives the spatial reference and partition area files from the configured layers. It also exports configured indicator partitions as WGS 84 GeoJSON files for web mapping. File names and locations can be customized in the YAML.
 
-The configuration guide covers multiple input files per type, reference file schemas, spatial layer fields, and the optional `area_crs` setting used for polygon area calculations. Input survey data, reference files, and shapefiles must be provided separately.
+The configuration guide covers multiple input files per type, reference file schemas, shared `variable_formats` such as regex extraction and HHMM time conversion, the spatial hierarchy, and the optional `area_crs` setting used for polygon area calculations. Input survey data, reference files, and shapefiles must be provided separately.
 
 ### Run the pipeline
 
@@ -108,7 +107,7 @@ The steps argument allows you to run only part of the pipeline. Available steps 
 
 - `"clean"`: clean the input HTS data.
 - `"derive"`: prepare derived datasets.
-- `"build_spatial_reference"`: build the spatial reference.
+- `"build_spatial_reference"`: derive the spatial reference, calculate configured partition areas, and export partition GeoJSON files.
 - `"calculate_presence"`: calculate presence indicators.
 - `"calculate_mobility"`: calculate mobility indicators.
 - `"calculate_flows"`: calculate flow indicators.

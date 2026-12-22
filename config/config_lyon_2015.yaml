@@ -30,34 +30,30 @@ reference_files:
 # Identifiers and sampling fields are repeated across the survey tables.
 variables_mapping:
   households:
-    pulling_zone: ZFM
+    residential_zone: ZFM
     sample: ECH
     household_weight: COEM
 
   persons:
-    pulling_zone: ZFP
+    residential_zone: ZFP
     sample: ECH
     person: PER
     moving_state: P25
 
   trips:
-    pulling_zone: ZFD
+    residential_zone: ZFD
     sample: ECH
     person: PER
     trip_nb: NDEP
     origin: D3
     destination: D7
-    depart_hour:
-      column: D4
-      format: HHMM
-    arrival_hour:
-      column: D8
-      format: HHMM
+    depart_hour: D4
+    arrival_hour: D8
     depart_purpose: D2A
     arrival_purpose: D5A
 
   legs:
-    pulling_zone: ZFT
+    residential_zone: ZFT
     sample: ECH
     person: PER
     trip_nb: NDEP
@@ -78,32 +74,46 @@ variables_mapping:
     pts: P24
     regional_train: P24A
 
-# Source layers used to derive OD -> DTIR -> D30 -> D10 correspondence.
+# Combined HHMM time values in the trips table.
+variable_formats:
+  combined_time:
+    format: HHMM
+    variables:
+      - trips.depart_hour
+      - trips.arrival_hour
+
+# Configure source layers and their fine-to-coarse order.
 spatial_layers:
-  OD:
+  residential_zones:
     path: "data/map/lyon/original/ESGT_AML2015_ZF_GT.shp"
     code_column: "ZF2015_Nou"
     name_column: "Lib_Zone_f"
 
-  DTIR: 
+  pulling_sectors:
     path: "data/map/lyon/original/ESGT_AML2015_DTIR.shp"
     code_column: "DTIR"
     name_column: "Nom_DTIR"
   
-  D30: 
+  D58:
     path: "data/map/lyon/original/ESGT_AML2015_D58.shp"
     code_column: "D58"
     name_column: "Nom_D58"
 
-  D10: 
+  D12:
     path: "data/map/lyon/original/ESGT_AML2015_D12.shp"
     code_column: "D12"
     name_column: "Nom_D12"
 
+spatial_hierarchy:
+  - "residential_zones"
+  - "pulling_sectors"
+  - "D58"
+  - "D12"
+
 indicators_spatial_partitions:
-  - "DTIR"
-  - "D30"
-  - "D10"
+  - "pulling_sectors"
+  - "D58"
+  - "D12"
 
 # Optional CRS used to calculate spatial areas. Defaults to EPSG:2154.
 # area_crs: 2154

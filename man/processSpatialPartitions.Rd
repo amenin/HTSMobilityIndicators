@@ -15,6 +15,6 @@ Saves the spatial reference and indicator-partition areas as
 intermediate RDS files.
 }
 \description{
-Derives the spatial reference from configured OD and DTIR layers, adding
-D30 and D10 when configured, then calculates areas for indicator partitions.
+Derives the spatial reference from the configured hierarchy, then calculates
+areas for indicator partitions.
 }

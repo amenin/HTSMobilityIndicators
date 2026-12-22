@@ -22,34 +22,36 @@ reference_files:
 # Identifiers and sampling fields are repeated across the survey tables.
 variables_mapping:
   households:
-    pulling_zone: MP2
+    residential_zone:
+      column: MP2
     sample: ECH
     household_weight: COEM
 
   persons:
-    pulling_zone: PP2
+    residential_zone:
+      column: PP2
     sample: ECH
     person: PER
     moving_state: P19
 
   trips:
-    pulling_zone: DP2
+    residential_zone:
+      column: DP2
     sample: ECH
     person: PER
     trip_nb: NDEP
-    origin: D3
-    destination: D7
-    depart_hour:
-      column: D4
-      format: HHMM
-    arrival_hour:
-      column: D8
-      format: HHMM
+    origin:
+      column: D3
+    destination:
+      column: D7
+    depart_hour: D4
+    arrival_hour: D8
     depart_purpose: D2A
     arrival_purpose: D5A
 
   legs:
-    pulling_zone: TP2
+    residential_zone:
+      column: TP2
     sample: ECH
     person: PER
     trip_nb: NDEP
@@ -73,14 +75,33 @@ variables_mapping:
     coach: P24b
     regional_train: P24c
 
-# Source layers used to derive OD -> DTIR -> D30 -> D10 correspondence.
+# Formats shared by multiple standardized variables.
+variable_formats:
+  combined_time:
+    format: HHMM
+    variables:
+      - trips.depart_hour
+      - trips.arrival_hour
+  grenoble_zone_code:
+    format: regex
+    pattern: "^([0-9]{6})"
+    group: 1
+    variables:
+      - households.residential_zone
+      - persons.residential_zone
+      - trips.residential_zone
+      - trips.origin
+      - trips.destination
+      - legs.residential_zone
+
+# Configure source layers and their fine-to-coarse order.
 spatial_layers:
-  OD:
+  residential_zones:
     path: "data/map/grenoble_2020/od_fines_2020_merged_colored.shp"
     code_column: "od_fine"
     name_column: "l_zf"
 
-  DTIR: 
+  pulling_sectors:
     path: "data/map/grenoble_2020/dtir_2020_emc2.shp"
     code_column: "dtir"
     name_column: "l_dtir"
@@ -95,8 +116,14 @@ spatial_layers:
     code_column: "D10"
     name_column: "Libelle_D1"
 
+spatial_hierarchy:
+  - "residential_zones"
+  - "pulling_sectors"
+  - "D30"
+  - "D10"
+
 indicators_spatial_partitions:
-  - "DTIR"
+  - "pulling_sectors"
   - "D30"
   - "D10"
 

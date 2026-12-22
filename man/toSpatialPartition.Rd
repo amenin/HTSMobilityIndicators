@@ -19,7 +19,7 @@ and target partition codes.}
 Vector of spatial codes corresponding to the target partition.
 }
 \description{
-Replaces spatial codes from the reference table's DTIR column
+Replaces pulling-sector codes from the spatial reference
 with their corresponding codes in the requested territorial
 partition.
 }

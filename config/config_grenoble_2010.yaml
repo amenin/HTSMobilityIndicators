@@ -31,20 +31,20 @@ reference_files:
 # Format: internal_reference_name: spss_column_name
 variables_mapping:
   households:
-    zone_fine: MP3
+    residential_zone: MP3
     pulling_zone: TIRA
     sample: ECH
     household_weight: COEm
 
   persons:
-    zone_fine: PP2
+    residential_zone: PP2
     pulling_zone: TIRA
     sample: ECH
     person: P0
     moving_state: P25
 
   trips:
-    zone_fine: DP2
+    residential_zone: DP2
     pulling_zone: TIRA
     sample: ECH
     person: P0
@@ -61,7 +61,7 @@ variables_mapping:
   legs:
     pulling_zone: TIRA
     sample: ECH
-    zone_fine: DP2
+    residential_zone: DP2
     person: P0
     trip_nb: D1
     leg_nb: T1
@@ -89,14 +89,14 @@ variables_mapping:
   
 
 
-# Source layers used to derive OD -> DTIR -> D30 -> D10 correspondence.
+# Configure source layers and their fine-to-coarse order.
 spatial_layers:
-  OD:
+  residential_zones:
     path: "data/map/grenoble/OD_sectors.shp"
     code_column: "code"
     name_column: "name"
 
-  DTIR: 
+  pulling_sectors:
     path: "data/map/grenoble/DTIR_sectors.shp"
     code_column: "code"
     name_column: "name"
@@ -111,8 +111,14 @@ spatial_layers:
     code_column: "code"
     name_column: "name"
 
+spatial_hierarchy:
+  - "residential_zones"
+  - "pulling_sectors"
+  - "D30"
+  - "D10"
+
 indicators_spatial_partitions:
-  - "DTIR"
+  - "pulling_sectors"
   - "D30"
   - "D10"
 

@@ -120,36 +120,40 @@ deriveSpatialCorrespondence <- function(
 
 #' Build the spatial reference from configured hierarchy layers
 #'
-#' @param config Dataset configuration containing OD and DTIR layers, and
-#'   optionally D30 and D10 layers.
+#' @param config Dataset configuration with ordered `spatial_hierarchy` and
+#'   matching shapefiles in `spatial_layers`.
 #' @param save_intermediate Whether to save the generated reference as an
 #'   intermediate RDS file for downstream processing.
 #'
-#' @return A data frame with OD and DTIR codes and any configured higher-level codes.
+#' @return A data frame mapping fine-zone codes through the configured hierarchy.
 #' @export
 deriveSpaceReference <- function(config, save_intermediate = TRUE) {
-    hierarchy <- c("OD", "DTIR", "D30", "D10")
+    required_layers <- c("residential_zones", "pulling_sectors")
+    hierarchy <- as.character(unlist(config$spatial_hierarchy, use.names = FALSE))
     reference_layers <- config$spatial_layers
-    unknown_layers <- setdiff(names(reference_layers), hierarchy)
-    if (length(unknown_layers) > 0) {
+    missing_required <- setdiff(required_layers, hierarchy)
+    if (length(missing_required) > 0 || length(hierarchy) < 2) {
         stop(
-            "Unsupported spatial hierarchy layers: ",
-            paste(unknown_layers, collapse = ", "),
+            "spatial_hierarchy must begin with 'residential_zones' and 'pulling_sectors'.",
             call. = FALSE
         )
     }
-    configured_hierarchy <- hierarchy[hierarchy %in% names(reference_layers)]
-    required_layers <- c("OD", "DTIR")
-    missing_layers <- setdiff(required_layers, configured_hierarchy)
-    if (length(missing_layers) > 0) {
+    if (anyDuplicated(hierarchy)) {
         stop(
-            "Cannot derive the space reference; OD and DTIR layers are required. Missing: ",
-            paste(missing_layers, collapse = ", "),
+            "spatial_hierarchy cannot contain duplicate partition names.",
+            call. = FALSE
+        )
+    }
+    missing_layers <- setdiff(hierarchy, names(reference_layers))
+    extra_layers <- setdiff(names(reference_layers), hierarchy)
+    if (length(missing_layers) > 0 || length(extra_layers) > 0) {
+        stop(
+            "spatial_hierarchy must list every spatial_layers entry exactly once.",
             call. = FALSE
         )
     }
 
-    layers <- stats::setNames(lapply(configured_hierarchy, function(partition) {
+    layers <- stats::setNames(lapply(hierarchy, function(partition) {
         layer <- reference_layers[[partition]]
         if (is.null(layer$path) || is.null(layer$code_column) || is.null(layer$name_column)) {
             stop(
@@ -162,7 +166,7 @@ deriveSpaceReference <- function(config, save_intermediate = TRUE) {
             stop("Shapefile not found: ", layer$path, call. = FALSE)
         }
         sf::st_read(layer$path, quiet = TRUE)
-    }), configured_hierarchy)
+    }), hierarchy)
 
     crs <- config$area_crs
     if (is.null(crs)) crs <- 2154
@@ -180,11 +184,11 @@ deriveSpaceReference <- function(config, save_intermediate = TRUE) {
         pair
     }
 
-    space_ref <- derive_pair(configured_hierarchy[[1]], configured_hierarchy[[2]])
-    if (length(configured_hierarchy) > 2) {
-        for (i in seq.int(3, length(configured_hierarchy))) {
-            previous_partition <- configured_hierarchy[[i - 1]]
-            next_partition <- configured_hierarchy[[i]]
+    space_ref <- derive_pair(hierarchy[[1]], hierarchy[[2]])
+    if (length(hierarchy) > 2) {
+        for (i in seq.int(3, length(hierarchy))) {
+            previous_partition <- hierarchy[[i - 1]]
+            next_partition <- hierarchy[[i]]
             space_ref <- space_ref %>%
                 dplyr::inner_join(
                     derive_pair(previous_partition, next_partition),
@@ -194,7 +198,7 @@ deriveSpaceReference <- function(config, save_intermediate = TRUE) {
     }
     space_ref <- space_ref %>%
         dplyr::distinct() %>%
-        dplyr::select(dplyr::all_of(configured_hierarchy))
+        dplyr::select(dplyr::all_of(hierarchy))
 
     if (save_intermediate) {
         saveIntermediateFile(space_ref, config, "space_ref")
@@ -238,8 +242,6 @@ processSpatialPartition <- function(config, partition) {
             dplyr::rename(!!!rename_args)
     }
 
-    print(head(sf, 10))
-
     sf <- repairSpatialGeometries(sf)
 
     area_crs <- config$area_crs
@@ -251,14 +253,20 @@ processSpatialPartition <- function(config, partition) {
     saveIntermediateFile(
         areas,
         config,
-        paste0(layer$output_name, "_surface")
+        paste0(layer$partition, "_surface")
+    )
+
+    saveAsGeoJSON(
+        sf,
+        config,
+        paste0(layer$partition, "_territorial_partition")
     )
 }
 
 #' Process all configured spatial partitions
 #'
-#' Derives the spatial reference from configured OD and DTIR layers, adding
-#' D30 and D10 when configured, then calculates areas for indicator partitions.
+#' Derives the spatial reference from the configured hierarchy, then calculates
+#' areas for indicator partitions.
 #'
 #' @param config Configuration containing spatial layer definitions and
 #'   output paths.

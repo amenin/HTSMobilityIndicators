@@ -14,7 +14,7 @@ estimatePopulationBySpatialPartition <- function(config) {
     persons_df <- getIntermediateFile(config, "persons.rds")
 
     if (is.null(persons_df)) {
-        stop("Please check the prepare_data.R workflow.")
+        stop("Required intermediate data is missing. Run the preceding preparation steps with run_pipeline() first.")
     }
 
     space_ref <- getSpatialReference(config)
@@ -22,7 +22,7 @@ estimatePopulationBySpatialPartition <- function(config) {
     partitions <- getSpatialPartitions(config)
     for (partition in partitions) {
         result_df <- persons_df %>% 
-            mutate(sector = toSpatialPartition(pulling_zone, partition, space_ref)) %>%
+            mutate(sector = toSpatialPartition(residential_zone, partition, space_ref)) %>%
             group_by(sector, moving_state) %>%
             summarise(
                 total = sum(household_weight),
@@ -54,7 +54,7 @@ addInitialHomeActivities <- function(config) {
     trips_df <- getIntermediateFile(config, "trips.rds")
 
     if (is.null(trips_df)) {
-        stop("Please check the prepare_data.R workflow.")
+        stop("Required intermediate data is missing. Run the preceding preparation steps with run_pipeline() first.")
     }
 
     message("Adding initial home activity records...")
@@ -105,7 +105,7 @@ expandActivitiesToHourlyIntervals <- function(config){
     trips_expanded_df <- getIntermediateFile(config, "trips_with_home_activity.rds")
 
     if (is.null(trips_expanded_df)) {
-        stop("Please check the prepare_data.R workflow.")
+        stop("Required intermediate data is missing. Run the preceding preparation steps with run_pipeline() first.")
     }
 
     temp_df <- trips_expanded_df %>%
@@ -156,7 +156,7 @@ expandTripsToHourlyIntervals <- function(config, flows = FALSE) {
     trips_legs_df <- getIntermediateFile(config, "trips_with_legs.rds")
 
     if (is.null(trips_legs_df)) {
-        stop("Please check the prepare_data.R workflow.")
+        stop("Required intermediate data is missing. Run the preceding preparation steps with run_pipeline() first.")
     }
 
     temp_df <- trips_legs_df %>%
@@ -212,7 +212,7 @@ deriveActivitySequences <- function(config) {
     trips_with_home_activity_df <- getIntermediateFile(config, "trips_with_home_activity.rds")
 
     if (is.null(trips_with_home_activity_df)) {
-        stop("Missing necessary intermediate file. Please check the prepare_data.R workflow.")
+        stop("Required intermediate data is missing. Run the preceding preparation steps with run_pipeline() first.")
     }
 
     trips_with_home_activity_df %>%
@@ -247,7 +247,7 @@ deriveTransportModeSequences <- function(config) {
     trips_with_legs_df <- getIntermediateFile(config, "trips_with_legs.rds")
 
     if (is.null(trips_with_legs_df)) {
-        stop("Please check the prepare_data.R workflow.")
+        stop("Required intermediate data is missing. Run the preceding preparation steps with run_pipeline() first.")
     }
 
     trips_with_legs_df %>% 
@@ -347,7 +347,7 @@ select_vars <- function(trajet = FALSE, flows = FALSE){
 
 #' Map spatial codes to a target territorial partition
 #'
-#' Replaces spatial codes from the reference table's DTIR column
+#' Replaces pulling-sector codes from the spatial reference
 #' with their corresponding codes in the requested territorial
 #' partition.
 #'
@@ -361,9 +361,9 @@ select_vars <- function(trajet = FALSE, flows = FALSE){
 #' @keywords internal
 toSpatialPartition <- function(x, target, space_ref) {
   plyr::mapvalues(
-    x,
-    from = space_ref$DTIR,
-    to = space_ref[[target]],
+    as.character(x),
+    from = as.character(space_ref$residential_zones),
+    to = as.character(space_ref[[target]]),
     warn_missing = FALSE
   )
 }

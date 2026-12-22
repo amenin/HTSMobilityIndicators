@@ -207,6 +207,26 @@ saveIntermediateFile <- function(
     }
 }
 
+saveAsGeoJSON <- function(data, config, filename) {
+    if (is.na(sf::st_crs(data))) {
+        warning(
+            "Cannot write GeoJSON: spatial data has no coordinate reference system. Skipping GeoJSON export.",
+            call. = FALSE
+        )
+        return(invisible(NULL))
+    }
+
+    geojson_data <- sf::st_transform(data, "OGC:CRS84")
+
+    sf::st_write(
+        geojson_data,
+        getOutputFilePath(config, paste0(filename, ".geojson"), "output"),
+        driver = "GeoJSON",
+        layer_options = "RFC7946=YES",
+        delete_dsn = TRUE
+    )
+}
+
 #' Read a dataset from a file
 #'
 #' Detects the file format from its extension and reads its contents.

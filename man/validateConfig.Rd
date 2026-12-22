@@ -27,7 +27,9 @@ Checks the presence of:
 \item Input file configurations (\code{trips}, \code{households}, \code{persons},
 \code{legs}).
 \item Reference file configurations (\code{socio_demographics},
-\code{activities}, \code{modes}, \code{space}).
+\code{activities}, \code{transport_modes}). Spatial reference data is derived
+from the configured spatial layers.
+\item Source spatial layers and indicator spatial partitions.
 \item Variable mappings.
 }
 }

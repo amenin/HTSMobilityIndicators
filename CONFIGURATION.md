@@ -148,29 +148,34 @@ These names are required by the current configuration validator.
 
 ### 4.2 Spatial reference
 
-The package derives the spatial reference from the configured source shapefiles. OD and DTIR are required; D30 and D10 are optional. Provide the source code and name columns for each configured layer:
+The package derives the spatial reference from configured source shapefiles. The required levels are `residential_zones` and `pulling_sectors`; all coarser levels use dataset-defined names. Provide source code and name columns for each layer, then declare the fine-to-coarse order in `spatial_hierarchy`:
 
 ```yaml
 spatial_layers:
-  OD:
+  residential_zones:
     path: "data/map/example/od.shp"
     code_column: "OD_CODE"
     name_column: "OD_NAME"
-  DTIR:
+  pulling_sectors:
     path: "data/map/example/dtir.shp"
     code_column: "DTIR_CODE"
     name_column: "DTIR_NAME"
-  D30:
+  municipality_groups:
     path: "data/map/example/d30.shp"
     code_column: "D30_CODE"
     name_column: "D30_NAME"
-  D10:
+  metropolitan_area:
     path: "data/map/example/d10.shp"
     code_column: "D10_CODE"
     name_column: "D10_NAME"
+spatial_hierarchy:
+  - "residential_zones"
+  - "pulling_sectors"
+  - "municipality_groups"
+  - "metropolitan_area"
 ```
 
-The package overlays configured adjacent layers in the fixed hierarchy `OD -> DTIR -> D30 -> D10` and saves those code mappings as the `space_ref.rds` intermediate. The intermediate contains only the configured levels. No spatial-reference file path is required in `reference_files`.
+The package overlays adjacent layers in the declared order and saves the corresponding code mappings as the `space_ref.rds` intermediate. Its columns use the configured partition names. No spatial-reference file path is required in `reference_files`.
 
 ### 4.3 Reference file requirements
 
@@ -181,7 +186,7 @@ The package expects the following formats:
 | `semantic_ref.csv` | `variable`, `original_value`, `mapped_value` |
 | `activity_ref.csv` | `code`, `value`                                |
 | `modes_ref.csv`    | `code`, `value`                                |
-| Generated `space_ref.rds` | `OD`, `DTIR`, and any configured `D30`/`D10` levels (saved as an intermediate) |
+| Generated `space_ref.rds` | One column per entry in `spatial_hierarchy` (saved as an intermediate) |
 
 Column names for these user-provided references are fixed and must match the expected format. The spatial reference is generated automatically from `spatial_layers`.
 
@@ -203,34 +208,30 @@ For example:
 ```yaml
 variables_mapping:
   households:
-    pulling_zone: MP2
+    residential_zone: MP2
     sample: ECH
     household_weight: COEM
 
   persons:
-    pulling_zone: PP2
+    residential_zone: PP2
     sample: ECH
     person: PER
     moving_state: P19
 
   trips:
-    pulling_zone: DP2
+    residential_zone: DP2
     sample: ECH
     person: PER
     trip_nb: NDEP
     origin: D3
     destination: D7
-    depart_hour:
-      column: D4
-      format: HHMM
-    arrival_hour:
-      column: D8
-      format: HHMM
+    depart_hour: D4
+    arrival_hour: D8
     depart_purpose: D2A
     arrival_purpose: D5A
 
   legs:
-    pulling_zone: TP2
+    residential_zone: TP2
     sample: ECH
     person: PER
     trip_nb: NDEP
@@ -250,7 +251,7 @@ variables_mapping:
     car_passenger: P23
 ```
 
-### 5.1 Simple and structured variable mappings
+### 5.1 Variable mappings
 
 Most variables use simple mappings:
 
@@ -262,7 +263,7 @@ trips:
   arrival_purpose: D5A
 ```
 
-Some variables may require additional information to be transformed into the expected representation. In this case, a structured mapping can be used instead of a simple column name.
+Some variables need formatting after they are mapped. Define those transformations in the top-level `variable_formats` section; source mappings identify only the original column.
 
 For example, departure and arrival times can be represented differently across surveys.
 
@@ -273,32 +274,58 @@ When the survey provides hours and minutes in separate columns, use simple mappi
 ```yaml
 trips:
   depart_hour: D4A
-  depart_minutes: D4B
+  depart_min: D4B
   arrival_hour: D8A
-  arrival_minutes: D8B
+  arrival_min: D8B
 ```
 
 **Combined HHMM columns**
 
-When the survey provides time in a single column using the HHMM format, use a structured mapping:
+When the survey provides time in a single column using the HHMM format, list the standardized variables under a top-level format:
 
 ```yaml
-trips:
-  depart_hour:
-    column: D4
+variables_mapping:
+  trips:
+    depart_hour: D4
+    arrival_hour: D8
+
+variable_formats:
+  combined_time:
     format: HHMM
-  arrival_hour:
-    column: D8
-    format: HHMM
+    variables:
+      - trips.depart_hour
+      - trips.arrival_hour
 ```
 
-The `column` property identifies the original survey variable, while `format` specifies how its values are encoded.
-
-During preprocessing, these values are separated into standardized hour and minute variables. For example, `0835` becomes `depart_hour = 8` and `depart_minutes = 35`.
+During preprocessing, these values are separated into standardized hour and minute variables. For example, `0835` becomes `depart_hour = 8` and `depart_min = 35`.
 
 Both mapping styles produce the same standardized representation, independently of the original survey format.
 
-**Supported formats:** `HHMM` for combined hour-and-minute values.
+**Variable formats**
+
+The optional top-level `variable_formats` section defines each format once and lists all standardized `dataset.variable` names it applies to. Variables not listed here retain their mapped values unchanged. Use `format: HHMM` for combined time values. Use `format: regex` with a capture pattern to extract a code:
+
+```yaml
+variable_formats:
+  combined_time:
+    format: HHMM
+    variables:
+      - trips.depart_hour
+      - trips.arrival_hour
+  zone_code:
+    format: regex
+    pattern: "^([0-9]{6})"
+    group: 1
+    variables:
+      - households.residential_zone
+      - persons.residential_zone
+      - trips.residential_zone
+      - trips.origin
+      - trips.destination
+      - legs.residential_zone
+```
+
+`pattern` must contain a capture group; `group` selects the one-based capture group and defaults to `1`. Formatting is applied after source columns are mapped and before survey identifiers are created or trip zones are checked against the spatial reference.
 
 ### 5.2 Socio-demographic variables
 
@@ -330,48 +357,50 @@ transport_mode_use_frequency:
 
 The available transport modes and their corresponding source variables may differ between surveys.
 
-### 5.4 Pulling sector identifier
+### 5.4 Residential and pulling-sector codes
 
-The pipeline maps `pulling_zone`, trip `origin`, and `destination` codes through the generated spatial reference. Their source values must match the configured OD codes. This avoids relying on fixed-width substring rules and keeps the source-to-DTIR mapping with the configured shapefiles.
+The `residential_zone`, `origin`, and `destination` input codes must match the configured `residential_zones` codes after any configured `variable_formats` are applied. The pipeline uses the generated spatial reference to map these codes to `pulling_sectors` and other configured hierarchy levels as needed.
 
 ## 6. Spatial configuration
 
 ### 6.1 Spatial layers
 
-`spatial_layers` configures source shapefiles for the hierarchy `OD`, `DTIR`, `D30`, `D10`. OD and DTIR are required; D30 and D10 are optional. Every configured layer requires `path`, `code_column` and `name_column`:
+`spatial_layers` configures source shapefiles. It must include `residential_zones` and `pulling_sectors`; any coarser levels can use dataset-specific names. Every configured layer requires `path`, `code_column` and `name_column`. `spatial_hierarchy` lists all layer names in fine-to-coarse order:
 
 - `path`: Path to the spatial file, relative to the project root.
 - `code_column`: Source column containing the spatial unit code.
 - `name_column`: Source column containing the spatial unit name.
 
-The mapping key identifies the partition. Paths must point to shapefiles, and the configured columns must exist in their respective files. During spatial processing, the package overlays configured adjacent layers and saves their code mapping as the `space_ref.rds` intermediate. No spatial-reference path is needed in `reference_files`.
+The mapping key identifies the partition. Paths must point to shapefiles, and the configured columns must exist in their respective files. During spatial processing, the package overlays adjacent layers in `spatial_hierarchy` and saves their code mapping as the `space_ref.rds` intermediate. No spatial-reference path is needed in `reference_files`.
 
-`indicators_spatial_partitions` selects which configured levels receive area processing and are used for indicators. OD is the source level for the correspondence and is not an indicator level:
+`indicators_spatial_partitions` selects which configured levels receive area processing and are used for indicators. `residential_zones` is the source level and should not be included; `pulling_sectors` and coarser levels are valid targets:
 
 ```yaml
 indicators_spatial_partitions:
-  - "DTIR"
-  - "D30"
-  - "D10"
+  - "pulling_sectors"
+  - "municipality_groups"
+  - "metropolitan_area"
 ```
+
+For each configured indicator partition, the pipeline calculates polygon areas and saves them as intermediate data, then exports the repaired partition geometry as a `.geojson` file in the output directory. GeoJSON exports are written in WGS 84 longitude/latitude using RFC 7946, so common web map viewers can place the polygons correctly. If a layer has no CRS, the exporter warns and skips its GeoJSON file.
 
 Spatial layers are transformed to `area_crs` before polygon areas are calculated. The resulting areas are stored in square meters and square kilometers. EPSG:2154 (Lambert-93) is the default and is suitable for metropolitan France. For other regions, set `area_crs` to an appropriate projected CRS so area calculations use a suitable map projection. It is an optional top-level setting, as shown here:
 
 ```yaml
 spatial_layers:
-  OD:
+  residential_zones:
     path: "data/map/<study-area>/od.shp"
     code_column: "OD_CODE"
     name_column: "OD_NAME"
-  DTIR:
+  pulling_sectors:
     path: "data/map/<study-area>/dtir.shp"
     code_column: "DTIR_CODE"
     name_column: "DTIR_NAME"
-  D30:
+  municipality_groups:
     path: "data/map/<study-area>/d30.shp"
     code_column: "D30_CODE"
     name_column: "D30_NAME"
-  D10:
+  metropolitan_area:
     path: "data/map/<study-area>/d10.shp"
     code_column: "D10_CODE"
     name_column: "D10_NAME"
@@ -382,15 +411,15 @@ spatial_layers:
 
 Remove the comment marker and set the CRS code to override the default.
 
-For example, the Grenoble 2010 configuration defines all four hierarchy layers and their source columns:
+For example, the Grenoble 2010 configuration uses its familiar coarser level names while giving the two required levels semantic names:
 
 ```yaml
 spatial_layers:
-  OD:
+  residential_zones:
     path: "data/map/grenoble/OD_sectors.shp"
     code_column: "code"
     name_column: "name"
-  DTIR:
+  pulling_sectors:
     path: "data/map/grenoble/DTIR_sectors.shp"
     code_column: "code"
     name_column: "name"
@@ -402,6 +431,11 @@ spatial_layers:
     path: "data/map/grenoble/D10_sectors.shp"
     code_column: "code"
     name_column: "name"
+spatial_hierarchy:
+  - "residential_zones"
+  - "pulling_sectors"
+  - "D30"
+  - "D10"
 ```
 
 The Grenoble 2020 and Lyon configurations likewise name source columns explicitly because their shapefiles use dataset-specific field names.

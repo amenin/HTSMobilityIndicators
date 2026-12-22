@@ -53,6 +53,7 @@ reference:
       - processSpatialPartition
       - repairSpatialGeometries
       - calculateSpatialAreas
+      - deriveSpaceReference
 
   # --------------------------------------------------
   # Mobility indicators
@@ -102,8 +103,6 @@ reference:
     desc: "Functions orchestrating the data preparation and indicator calculation workflows."
     contents:
       - run_pipeline
-      - run_processing
-      - run_indicators
       - run_presence_indicators
       - run_flows_indicators
       - run_mobility_indicators

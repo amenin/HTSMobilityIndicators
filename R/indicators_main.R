@@ -20,75 +20,13 @@
 #' @keywords internal
 readIntermediateFiles <- function(config, partition) {
     list(
-		sectors_surface_df = getIntermediateFile(config, paste0(partition, "_sectors_surface.rds")),
+		sectors_surface_df = getIntermediateFile(config, paste0(partition, "_surface.rds")),
         population_df = getIntermediateFile(config, paste0(partition, "_population.rds")),
 
         hourly_activity_df = getIntermediateFile(config, paste0(partition, "_hourly_activity_intervals.rds")),
         hourly_flows_df = getIntermediateFile(config, paste0(partition, "_hourly_od_flows.rds")),
         hourly_trips_df = getIntermediateFile(config, paste0(partition, "_hourly_trip_intervals.rds"))
     )
-}
-
-#' Read and prepare reference datasets
-#'
-#' Loads the spatial, activity, and transport mode reference datasets
-#' specified in the configuration. Converts their code and identifier
-#' columns to numeric values.
-#'
-#' @param config Configuration list containing the reference file paths.
-#'
-#' @return A named list containing three reference datasets:
-#' \describe{
-#'   \item{space}{Spatial reference data, with all columns converted to numeric.}
-#'   \item{activities}{Activity reference data, with the `code` column converted to numeric.}
-#'   \item{transport_modes}{Transport mode reference data, with the `code` column converted to numeric.}
-#' }
-#'
-#' @seealso [loadReferenceFile()]
-#'
-#' @keywords internal
-readReferenceFiles <- function(config) {
-    list(
-        space = getSpatialReference(config) %>%
-            mutate_all(as.numeric),
-
-        activities = loadReferenceFile(config, "activities") %>%
-            mutate(code = as.numeric(code)),
-
-        transport_modes = loadReferenceFile(config, "modes") %>%
-            mutate(code = as.numeric(code))
-    )
-}
-
-#' Run the mobility indicators pipeline
-#'
-#' Executes the indicator calculation stages for the configured dataset:
-#' presence indicators, flow indicators, mobility indicators, and
-#' sequence classification.
-#'
-#' @param config Configuration list defining the dataset, spatial partitions,
-#'   input mappings, and indicator settings.
-#'
-#' @return No return value. The function executes the indicator
-#'   calculations and saves their results to the configured output directory.
-#'
-#' @seealso [run_presence_indicators()],
-#'   [run_flows_indicators()],
-#'   [run_mobility_indicators()],
-#'   [run_sequences_classification()]
-#'
-#' @export
-run_indicators <- function(config) {
-	
-	message(paste('Calculating indicators for', config$dataset$name))
-
-	run_presence_indicators(config)
-
-	run_flows_indicators(config)
-
-	run_mobility_indicators(config)
-
-	run_sequences_classification(config)
 }
 
 #' Run activity sequence classification

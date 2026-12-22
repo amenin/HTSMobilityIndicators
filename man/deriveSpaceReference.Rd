@@ -2,20 +2,20 @@
 % Please edit documentation in R/data_processing_spatial.R
 \name{deriveSpaceReference}
 \alias{deriveSpaceReference}
-\title{Derive the spatial reference from configured layers}
+\title{Build the spatial reference from configured hierarchy layers}
 \usage{
 deriveSpaceReference(config, save_intermediate = TRUE)
 }
 \arguments{
-\item{config}{Dataset configuration containing OD and DTIR layers, and optionally D30 and D10.}
+\item{config}{Dataset configuration with ordered \code{spatial_hierarchy} and
+matching shapefiles in \code{spatial_layers}.}
 
-\item{save_intermediate}{Whether to save the generated reference as an intermediate RDS file.}
+\item{save_intermediate}{Whether to save the generated reference as an
+intermediate RDS file for downstream processing.}
 }
 \value{
-A data frame mapping OD codes to DTIR, D30 and D10 codes.
+A data frame mapping fine-zone codes through the configured hierarchy.
 }
 \description{
-Overlays the configured spatial layers in the fixed hierarchy
-OD to DTIR to D30 to D10 and returns their distinct code correspondences.
-OD and DTIR are required; only configured higher levels are included.
+Build the spatial reference from configured hierarchy layers
 }
